@@ -1,0 +1,28 @@
+# Engineering Decisions — Kestrel Supply Chain Control Tower
+
+### 1. What We Built
+A single-command full-stack Control Tower (**Next.js 15 + DuckDB + Vercel AI SDK**) designed for zero-click morning triage and ad-hoc root-cause inquiry:
+- **Resilient External Pipelines:** Cursor-paginated Partner Logistics API client (`41,500` invoices across `208` pages, handling `429 Retry-After` + `503` backoff, checkpointing, paise→INR, UTC→IST) and a polite BazaarPulse HTTP crawler honoring `robots.txt` (`Crawl-delay: 1`), handling all **4 city HTML price schemas** (including Bengaluru `data-price-paise`), resolving the static `?p=N` → `index_pN.html` pagination trap, deduplicating `8` repeated cards, logging `3` broken detail pages (`387, 458, 777`), and matching `1,137/1,137` listings (`100.0%`) deterministically to Kestrel SKUs.
+- **Offline-Safe Columnar Semantic Mart (`v_*`):** Reads `kestrel_ops.db` strictly read-only into in-memory DuckDB tables without runtime internet extension downloads (`INSTALL sqlite` avoided), reconciling UOMs, fiscal quarters, and `12` audited data defects (`v_dq_audit`).
+- **Executive Command Center + 4-Tool Copilot:** Defaults to **Q1 FY27 (Apr–Jun 2026)** on load, provides global **Region** (Regional Manager views) and **Cases ↔ Eaches** controls, surfaces immediate **Worst Performers** without clicking, and embeds a streaming **Vercel AI SDK** Copilot (`lookup_entity`, `run_readonly_sql` validated by DuckDB's C++ statement parser, `decompose_metric_change`, `get_data_quality_caveats`) + on-demand 60s AI Morning Brief.
+
+### 2. What We Deliberately Did Not Build
+- **Open-Meteo & Nager.Date Public APIs:** Excluded after profiling `kestrel_ops.db`: monthly chilled excursions stay flat (`2.64%–3.62%` across winter and peak summer) and Republic/Independence Day order counts show no holiday signal (only Sundays dip). Adding uncorrelated external APIs creates failure modes without explanatory power.
+- **LLM Entity Matching in ETL:** Excluded because normalizing `4` retailer abbreviations (`Kestrel Sel.`, `AmritValley`, `Inst.`, `Frzn`) and promo affixes achieved **100.0% (`1,145/1,145` cards)** deterministic SKU resolution at zero token cost and zero cold-start latency.
+- **Write-Back Workflows / Alert Ticketing:** Out of scope until metric definitions are signed off between Ops and Sales.
+
+### 3. Key Judgements Where Brief or Data Contradicted Itself
+- **Cases (Divya) vs. Eaches (Rakesh):** Standardized every order and return line into *both* units via `case_pack_at_order`; exposed a global `Cases ↔ Eaches` toggle while displaying both fill rates side-by-side on the primary KPI card.
+- **"Q1 on the front page":** Kestrel's FY runs April–March, so **Q1 FY27 (`2026-04-01`–`2026-06-30`)**—also the last complete quarter—is the landing default. All AI temporal prompts anchor `"today"` to `2026-06-30`.
+- **The 0% Strict OTIF Trap & Arrival Timestamps:** `0` of `511,516` lines have `delivered_qty = ordered_qty` (max `99.86%`), and `actual_arrival` hours diverge from `planned_arrival` across `TELEMATICS_A/B`. We defined **Operational OTIF** as `delivery_status = 'DELIVERED'` AND `delay_minutes <= 30` (trusting `delay_minutes`), and excluded both `CANCELLED` and `OPEN` orders (`OPEN` orders carry `delivered_qty > 0` despite having `0` delivery notes) so Fill Rate and OTIF share an exact 1:1 denominator.
+- **Financial & Cold-Chain Cleanliness:** `PARTNER_API` `order_value_net_inr` is inflated by `1.085×` (`+8.5%`); dispatch value therefore sums line-level delivered value. Returns default to `APPROVED` (`ABS(return_qty)` fixing `900` negative rows); freight defaults to `PAID + PENDING` (`(amount + detention)/100`). Chilled deliveries require `>=1` `is_chilled = 1` SKU on the order (flagging non-reefer chilled dispatches separately).
+- **Systemic Breaches & Partial Scrape Coverage:** `140/140` routes breach `>10%` `>2h` late (`20.4%–31.3%`) and `624/624` active outlets ordered discontinued SKUs post-discontinuation; UI and AI report population-wide systemic counts *before* top-N tables, and `LEFT JOIN` BazaarPulse so unmonitored Top-20 SKUs never vanish silently.
+
+### 4. What We Would Do Next With Two More Weeks
+1. **Fix Upstream Root Causes:** Enforce ERP/SFA/API catalog blocks on `DISCONTINUED` SKUs and `CLOSED` outlets, and reconcile `PARTNER_API`'s `+8.5%` net header discrepancy with Finance.
+2. **Batch-Level FEFO Allocation Alerts:** Connect weekly `inventory_snapshots` (`90+` day batches) directly to warehouse pick-list prioritization to cut `RT01_NEAR_EXPIRY` (Kestrel's #1 return driver at ₹32L+).
+3. **Invoice-to-Delivery Reconciliation:** Introduce shipment manifest IDs linking Partner API carrier invoices (`route_code` + `service_date`) directly to `deliveries` to audit `DISPUTED` freight (`~20%` of invoices) and driver-entered fuel variances.
+
+### 5. What Breaks First in Production (and at 100× Volume — ~82M Lines)
+- **Breaks First Tomorrow:** (1) **BazaarPulse DOM drift & real-world pack variants** silently breaking city regex selectors—mitigate with canary HTML schema assertions and fallback quarantine queues; (2) **Concurrent cold-start memory & LLM latency/semantic drift** if multiple managers hammer ad-hoc SQL simultaneously.
+- **At 100× Scale (`~82M` order lines, `~4M` invoices):** In-process DuckDB CSV hydration from SQLite will hit memory/startup walls. Move raw ingestion to **Postgres/CDC → partitioned Parquet + incremental dbt/ClickHouse/DuckDB daily rollups** (`outlet × day`, `route × day`, `warehouse × SKU × week`), run Partner API cursor syncs via an idempotent background worker queue, and restrict dashboard + AI tools to pre-aggregated semantic marts rather than raw line scans.

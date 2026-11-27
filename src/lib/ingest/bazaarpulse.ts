@@ -149,7 +149,7 @@ export function parseCityPageHtml(
     "matched_product_id" | "matched_sku_code" | "match_confidence" | "match_method" | "duplicate_occurrences"
   >[] = [];
 
-  const cardRegex = /<div\s+class=["']card\s+product-item["']\s+data-listing-id=["'](\d+)["']\s*>([\s\S]*?)<\/div>\s*(?=<div\s+class=["']card\s+product-item["']|<\/div><p\s+class=['"]pager['"])/gi;
+  const cardRegex = /<div\s+class=["']card\s+product-item["']\s+data-listing-id=["'](\d+)["']\s*>([\s\S]*?)<\/div>\s*(?=<div\s+class=["']card\s+product-item["']|<\/div>\s*<p\s+class=['"]pager['"]|<\/div>\s*$)/gi;
   let match: RegExpExecArray | null;
 
   while ((match = cardRegex.exec(html)) !== null) {

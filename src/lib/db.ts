@@ -835,10 +835,47 @@ export async function reloadExternalIntoMart(): Promise<void> {
   mart.duplicateListingCards = ext.duplicateListingCards;
 }
 
+function normalizeReaderRows(
+  reader: Awaited<ReturnType<DuckDBConnection["runAndReadAll"]>>
+): Record<string, unknown>[] {
+  const rawRows = reader.getRowObjectsJson() as Record<string, unknown>[];
+  if (rawRows.length === 0) return rawRows;
+
+  const colNames = reader.columnNames();
+  const numericStringCols: string[] = [];
+  for (let i = 0; i < colNames.length; i++) {
+    const tName = String(reader.columnType(i)).toUpperCase();
+    if (
+      tName.includes("INT") ||
+      tName.includes("DECIMAL") ||
+      tName.includes("NUMERIC") ||
+      tName.includes("DOUBLE") ||
+      tName.includes("FLOAT")
+    ) {
+      numericStringCols.push(colNames[i]);
+    }
+  }
+  if (numericStringCols.length === 0) return rawRows;
+
+  return rawRows.map((row) => {
+    const out: Record<string, unknown> = { ...row };
+    for (const col of numericStringCols) {
+      const val = out[col];
+      if (typeof val === "string" && /^-?\d+(?:\.\d+)?$/.test(val)) {
+        const num = Number(val);
+        if (Number.isSafeInteger(num) || !Number.isInteger(num)) {
+          out[col] = num;
+        }
+      }
+    }
+    return out;
+  });
+}
+
 export async function queryMart<T = Record<string, unknown>>(sql: string): Promise<T[]> {
   const { conn } = await getMart();
   const reader = await conn.runAndReadAll(sql);
-  return reader.getRowObjectsJson() as unknown as T[];
+  return normalizeReaderRows(reader) as unknown as T[];
 }
 
 const FORBIDDEN_SQL_PATTERNS =
@@ -897,7 +934,7 @@ export async function runSafeReadonlySql(
 
   const boundedSql = `SELECT * FROM (${trimmed}) AS _q LIMIT ${maxRows + 1}`;
   const reader = await conn.runAndReadAll(boundedSql);
-  const allRows = reader.getRowObjectsJson() as Record<string, unknown>[];
+  const allRows = normalizeReaderRows(reader);
   const truncated = allRows.length > maxRows;
   const rows = truncated ? allRows.slice(0, maxRows) : allRows;
 
