@@ -21,7 +21,7 @@ export interface ProviderStatus {
 const DEFAULT_MODELS: Record<SupportedProvider, string> = {
   openai: "gpt-4o",
   anthropic: "claude-sonnet-4-20250514",
-  google: "gemini-2.5-flash",
+  google: "gemini-3.5-flash-lite",
 };
 
 export function getServerAiStatus(): ProviderStatus {
@@ -72,7 +72,7 @@ export function resolveLanguageModel(override?: RuntimeAiConfig): {
       override.provider ||
       (key.startsWith("sk-ant-")
         ? "anthropic"
-        : key.startsWith("AIza")
+        : (key.startsWith("AIza") || key.startsWith("AQ."))
         ? "google"
         : "openai");
     const modelId = override.model?.trim() || DEFAULT_MODELS[provider];

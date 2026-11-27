@@ -7,7 +7,7 @@ function renderInline(text: string): React.ReactNode[] {
   return tokens.map((tok, idx) => {
     if (tok.startsWith("**") && tok.endsWith("**")) {
       return (
-        <strong key={idx} className="font-semibold text-white">
+        <strong key={idx} className="font-semibold text-[#202124]">
           {tok.slice(2, -2)}
         </strong>
       );
@@ -16,7 +16,7 @@ function renderInline(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="rounded bg-slate-800/90 px-1.5 py-0.5 font-mono text-[11px] text-sky-300 border border-slate-700/70"
+          className="rounded bg-[#f1f3f4] px-1.5 py-0.5 font-mono text-[11px] text-[#1a73e8] border border-[#dadce0]"
         >
           {tok.slice(1, -1)}
         </code>
@@ -26,8 +26,9 @@ function renderInline(text: string): React.ReactNode[] {
   });
 }
 
-export function MarkdownLite({ content }: { content: string }) {
-  const lines = content.split(/\r?\n/);
+export function MarkdownLite({ content, text }: { content?: string; text?: string }) {
+  const raw = content || text || "";
+  const lines = raw.split(/\r?\n/);
   const blocks: React.ReactNode[] = [];
   let i = 0;
 
@@ -61,22 +62,22 @@ export function MarkdownLite({ content }: { content: string }) {
       }
 
       blocks.push(
-        <div key={`tbl-${i}`} className="my-2.5 overflow-x-auto rounded-lg border border-slate-700/80 bg-slate-900/80">
+        <div key={`tbl-${i}`} className="my-2.5 overflow-x-auto rounded-xl border border-[#dadce0] bg-white shadow-2xs">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-700/80 bg-slate-800/70 text-[11px] uppercase tracking-wider text-slate-300">
+              <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] uppercase tracking-wider text-[#5f6368]">
                 {headerCells.map((h, hIdx) => (
-                  <th key={hIdx} className="px-2.5 py-2 font-semibold whitespace-nowrap">
+                  <th key={hIdx} className="px-3 py-2 font-semibold whitespace-nowrap">
                     {h}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody className="divide-y divide-[#f1f3f4]">
               {bodyRows.map((r, rIdx) => (
-                <tr key={rIdx} className="hover:bg-slate-800/40">
+                <tr key={rIdx} className="hover:bg-[#f8fafd] transition-colors">
                   {r.map((cell, cIdx) => (
-                    <td key={cIdx} className="px-2.5 py-1.5 text-slate-200 whitespace-nowrap">
+                    <td key={cIdx} className="px-3 py-1.5 text-[#202124] whitespace-nowrap">
                       {renderInline(cell)}
                     </td>
                   ))}
@@ -101,7 +102,7 @@ export function MarkdownLite({ content }: { content: string }) {
       blocks.push(
         <pre
           key={`code-${i}`}
-          className="my-2 overflow-x-auto rounded-lg border border-slate-700/80 bg-slate-950 p-2.5 font-mono text-[11px] text-emerald-300"
+          className="my-2 overflow-x-auto rounded-xl border border-[#dadce0] bg-[#f8fafd] p-3 font-mono text-[11px] text-[#1e8e3e]"
         >
           {codeLines.join("\n")}
         </pre>
@@ -113,7 +114,7 @@ export function MarkdownLite({ content }: { content: string }) {
     const headingMatch = line.match(/^(#{1,4})\s+(.*)$/);
     if (headingMatch) {
       blocks.push(
-        <h4 key={`h-${i}`} className="mt-3 mb-1 text-xs font-bold uppercase tracking-wider text-sky-300">
+        <h4 key={`h-${i}`} className="mt-3 mb-1 text-xs font-bold uppercase tracking-wider text-[#1a73e8]">
           {renderInline(headingMatch[2])}
         </h4>
       );
@@ -129,7 +130,7 @@ export function MarkdownLite({ content }: { content: string }) {
         i++;
       }
       blocks.push(
-        <ul key={`ul-${i}`} className="my-1.5 space-y-1 pl-4 list-disc text-[13px] leading-relaxed text-slate-200">
+        <ul key={`ul-${i}`} className="my-1.5 space-y-1 pl-4 list-disc text-xs leading-relaxed text-[#3c4043]">
           {items.map((it, idx) => (
             <li key={idx}>{renderInline(it)}</li>
           ))}
@@ -146,7 +147,7 @@ export function MarkdownLite({ content }: { content: string }) {
         i++;
       }
       blocks.push(
-        <ol key={`ol-${i}`} className="my-1.5 space-y-1 pl-4 list-decimal text-[13px] leading-relaxed text-slate-200">
+        <ol key={`ol-${i}`} className="my-1.5 space-y-1 pl-4 list-decimal text-xs leading-relaxed text-[#3c4043]">
           {items.map((it, idx) => (
             <li key={idx}>{renderInline(it)}</li>
           ))}
@@ -157,7 +158,7 @@ export function MarkdownLite({ content }: { content: string }) {
 
     // Paragraph
     blocks.push(
-      <p key={`p-${i}`} className="my-1.5 text-[13px] leading-relaxed text-slate-200">
+      <p key={`p-${i}`} className="my-1.5 text-xs leading-relaxed text-[#3c4043]">
         {renderInline(line)}
       </p>
     );

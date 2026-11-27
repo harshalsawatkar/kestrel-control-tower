@@ -3,22 +3,26 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, isToolOrDynamicToolUIPart, getToolOrDynamicToolName } from "ai";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  X,
-  Sparkles,
-  Send,
-  Database,
-  ChevronDown,
-  ChevronRight,
-  Loader2,
-  KeyRound,
-  Trash2,
-  Terminal,
-  AlertTriangle,
-} from "lucide-react";
+  faXmark,
+  faPaperPlane,
+  faDatabase,
+  faChevronDown,
+  faChevronRight,
+  faTerminal,
+  faTrashCan,
+  faSpinner,
+  faTriangleExclamation,
+  faRobot,
+  faUser,
+  faBolt,
+} from "@fortawesome/free-solid-svg-icons";
 import { MarkdownLite } from "./MarkdownLite";
 import { PERIOD_RANGES, type GlobalFilters } from "@/lib/types";
 import type { RuntimeAiConfig } from "@/lib/ai/model";
+import { useAuth } from "@/lib/auth/context";
+import { AccessRestrictedNotice } from "./AccessRestrictedNotice";
 
 const STARTER_PROMPTS = [
   "Why did fill rate drop in the West last week?",
@@ -58,64 +62,66 @@ function ToolStepCard({ part }: { part: Record<string, unknown> }) {
       : "Checking semantic audit rules";
 
   return (
-    <div className="my-1.5 rounded-lg border border-slate-700/80 bg-slate-900/90 text-xs">
+    <div className="my-1.5 rounded-xl border border-[#dadce0] bg-white text-xs shadow-2xs overflow-hidden">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-800/60"
+        className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-[#f8fafd] transition-colors cursor-pointer"
       >
         <div className="flex items-center gap-2 min-w-0">
           {isRunning ? (
-            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-400" />
+            <FontAwesomeIcon icon={faSpinner} className="w-3.5 h-3.5 text-[#1a73e8] animate-spin shrink-0" />
           ) : isError ? (
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+            <FontAwesomeIcon icon={faTriangleExclamation} className="w-3.5 h-3.5 text-[#d93025] shrink-0" />
           ) : (
-            <Database className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            <FontAwesomeIcon icon={faDatabase} className="w-3.5 h-3.5 text-[#1e8e3e] shrink-0" />
           )}
-          <span className="font-semibold text-slate-200">{labelMap[toolName] || toolName}</span>
-          <span className="truncate text-slate-400">— {subtitle}</span>
+          <span className="font-semibold text-[#202124]">{labelMap[toolName] || toolName}</span>
+          <span className="truncate text-[#5f6368] text-[11px]">— {subtitle}</span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {typeof output?.durationMs === "number" && (
-            <span className="font-mono text-[10px] text-slate-400">
+            <span className="font-mono text-[10px] text-[#5f6368]">
               {output.rowCount !== undefined ? `${output.rowCount} rows · ` : ""}
               {String(output.durationMs)}ms
             </span>
           )}
-          {expanded ? (
-            <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-          ) : (
-            <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-          )}
+          <FontAwesomeIcon
+            icon={expanded ? faChevronDown : faChevronRight}
+            className="w-3 h-3 text-[#5f6368]"
+          />
         </div>
       </button>
 
       {expanded && (
-        <div className="space-y-2 border-t border-slate-800 p-3 font-mono text-[11px]">
+        <div className="space-y-2 border-t border-[#f1f3f4] bg-[#f8fafd] p-3 font-mono text-[11px]">
           {typeof input.sql === "string" && (
             <div>
-              <div className="mb-1 flex items-center gap-1 text-[10px] uppercase tracking-wider text-sky-400">
-                <Terminal className="h-3 w-3" /> Executed SQL
+              <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#1a73e8]">
+                <FontAwesomeIcon icon={faTerminal} className="w-3 h-3" />
+                <span>Executed AST SQL</span>
               </div>
-              <pre className="overflow-x-auto rounded bg-slate-950 p-2 text-emerald-300">
+              <pre className="overflow-x-auto rounded-lg bg-white border border-[#dadce0] p-2 text-[#1e8e3e]">
                 {input.sql}
               </pre>
             </div>
           )}
           {typeof input.sql !== "string" && (
             <div>
-              <div className="mb-1 text-[10px] uppercase tracking-wider text-slate-400">Input</div>
-              <pre className="overflow-x-auto rounded bg-slate-950 p-2 text-slate-300">
+              <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#5f6368]">
+                Input Payload
+              </div>
+              <pre className="overflow-x-auto rounded-lg bg-white border border-[#dadce0] p-2 text-[#3c4043]">
                 {JSON.stringify(input, null, 2)}
               </pre>
             </div>
           )}
           {output && Object.keys(output).length > 0 && (
             <div>
-              <div className="mb-1 text-[10px] uppercase tracking-wider text-slate-400">
+              <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-[#5f6368]">
                 Tool Result Preview
               </div>
-              <pre className="max-h-48 overflow-auto rounded bg-slate-950 p-2 text-slate-300">
+              <pre className="max-h-48 overflow-auto rounded-lg bg-white border border-[#dadce0] p-2 text-[#3c4043]">
                 {JSON.stringify(output, null, 2)}
               </pre>
             </div>
@@ -145,239 +151,205 @@ export function AskAnythingDrawer({
   initialQuestion?: string | null;
   onConsumedInitialQuestion?: () => void;
 }) {
+  const { permissions } = useAuth();
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const { messages, sendMessage, status, error, setMessages, clearError } = useChat({
-    transport: new DefaultChatTransport({ api: "/api/chat" }),
+  const { messages, sendMessage, status, setMessages } = useChat({
+    transport: new DefaultChatTransport({
+      api: "/api/chat",
+      body: {
+        filters,
+        aiConfig,
+      },
+    }),
   });
 
-  const isBusy = status === "submitted" || status === "streaming";
+  const isLoading = status === "submitted" || status === "streaming";
 
+  // Consume starter prompt if queued from UI
+  useEffect(() => {
+    if (open && initialQuestion && status !== "streaming") {
+      sendMessage({ text: initialQuestion });
+      if (onConsumedInitialQuestion) onConsumedInitialQuestion();
+    }
+  }, [open, initialQuestion, status, sendMessage, onConsumedInitialQuestion]);
+
+  // Auto-scroll to bottom as new tokens/tools arrive
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages, status]);
 
-  useEffect(() => {
-    if (open && initialQuestion && !isBusy) {
-      const q = initialQuestion;
-      onConsumedInitialQuestion?.();
-      sendMessage(
-        { text: q },
-        { body: { filters, aiConfig } }
-      );
-    }
-  }, [open, initialQuestion, isBusy, filters, aiConfig, sendMessage, onConsumedInitialQuestion]);
-
   if (!open) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!input.trim() || isLoading) return;
+    const text = input.trim();
+    setInput("");
+    sendMessage({ text });
+  };
 
   const periodLabel = PERIOD_RANGES[filters.period]?.label || filters.period;
 
-  const submitQuestion = (qText: string) => {
-    const trimmed = qText.trim();
-    if (!trimmed || isBusy) return;
-    clearError();
-    setInput("");
-    sendMessage(
-      { text: trimmed },
-      { body: { filters, aiConfig } }
-    );
-  };
-
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/55 backdrop-blur-xs">
-      <div className="flex h-full w-full max-w-2xl flex-col border-l border-slate-800 bg-[#0c1322] shadow-2xl">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs transition-all">
+      <div className="flex h-full w-full max-w-2xl flex-col border-l border-[#dadce0] bg-white shadow-2xl animate-in slide-in-from-right duration-200">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 border border-sky-500/30">
-              <Sparkles className="h-4 w-4 text-sky-400" />
+        <div className="flex items-center justify-between border-b border-[#dadce0] px-6 py-4 bg-white">
+          <div className="flex items-center space-x-3">
+            <div className="w-9 h-9 rounded-xl bg-[#e8f0fe] text-[#1a73e8] flex items-center justify-center">
+              <FontAwesomeIcon icon={faRobot} className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white">Ask-Anything Supply Chain Copilot</h2>
-              <p className="text-[11px] text-slate-400">
-                Vercel AI SDK · 4-Tool DuckDB Semantic Agent · Snapshot anchored to{" "}
-                <code className="text-sky-300">2026-06-30</code>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold text-[#202124]">
+                  Kestrel Intelligence Copilot
+                </h2>
+                <span className="rounded-full bg-[#e6f4ea] px-2 py-0.5 text-[10px] font-semibold text-[#1e8e3e]">
+                  Gemini 3.5 Active
+                </span>
+              </div>
+              <p className="text-xs text-[#5f6368]">
+                Context: {periodLabel} · Region: {filters.region} · Units: {filters.unit}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             {messages.length > 0 && (
               <button
                 type="button"
-                onClick={() => {
-                  setMessages([]);
-                  clearError();
-                }}
+                onClick={() => setMessages([])}
+                className="rounded-lg p-2 text-[#5f6368] hover:bg-[#f1f3f4] hover:text-[#d93025] transition-colors"
                 title="Clear conversation"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
               >
-                <Trash2 className="h-4 w-4" />
+                <FontAwesomeIcon icon={faTrashCan} className="w-3.5 h-3.5" />
               </button>
             )}
             <button
-              type="button"
-              onClick={onOpenAiSettings}
-              title="Configure AI Provider Key"
-              className="rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800 flex items-center gap-1"
-            >
-              <KeyRound className="h-3.5 w-3.5 text-sky-400" />
-              Key
-            </button>
-            <button
-              type="button"
               onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[#5f6368] hover:bg-[#f1f3f4] hover:text-[#202124] transition-colors"
             >
-              <X className="h-4 w-4" />
+              <FontAwesomeIcon icon={faXmark} className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Context strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-900/60 px-5 py-2 text-[11px] text-slate-300">
-          <div>
-            Inherited soft defaults:{" "}
-            <span className="font-semibold text-white">{periodLabel}</span> · Region:{" "}
-            <span className="font-semibold text-sky-300">{filters.region}</span> · Unit:{" "}
-            <span className="font-semibold text-emerald-300">{filters.unit}S</span>
-          </div>
-          <span className="text-slate-500">Explicit terms in your question override defaults</span>
-        </div>
-
-        {!hasAnyAiKey && (
-          <div className="mx-5 mt-3 flex items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-            <span>
-              No LLM API key detected yet. Configure an OpenAI, Gemini, or Anthropic key to run live
-              queries.
-            </span>
-            <button
-              type="button"
-              onClick={onOpenAiSettings}
-              className="shrink-0 rounded-lg bg-amber-400 px-3 py-1 font-semibold text-slate-950 hover:bg-amber-300"
-            >
-              Add API Key
-            </button>
-          </div>
-        )}
-
-        {/* Messages / Starter Prompts */}
-        <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-5">
-          {messages.length === 0 ? (
-            <div className="space-y-4">
-              <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                  Ask in plain English — backed by verified SQL & variance tools
-                </h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                  Every question runs read-only against Kestrel&apos;s cleaned semantic views (
-                  <code>v_order_lines_enriched</code>, <code>v_deliveries_enriched</code>,{" "}
-                  <code>v_returns_enriched</code>, <code>v_freight_invoices</code>,{" "}
-                  <code>v_price_position</code>). Expand any tool step to inspect the exact SQL and
-                  execution latency.
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Try Divya&apos;s Questions
-                </div>
-                <div className="grid grid-cols-1 gap-2">
-                  {STARTER_PROMPTS.map((q, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => submitQuestion(q)}
-                      className="rounded-lg border border-slate-800 bg-slate-900/70 px-3.5 py-2.5 text-left text-xs text-slate-200 transition hover:border-sky-500/50 hover:bg-slate-800/80"
-                    >
-                      {q}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : (
-            messages.map((m) => (
-              <div
-                key={m.id}
-                className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}
-              >
-                <div
-                  className={`max-w-[95%] rounded-xl px-4 py-3 ${
-                    m.role === "user"
-                      ? "bg-sky-600 text-white text-[13px]"
-                      : "w-full border border-slate-800 bg-slate-900/60 text-slate-100"
-                  }`}
-                >
-                  {m.parts.map((part, pIdx) => {
-                    if (part.type === "text") {
-                      return m.role === "user" ? (
-                        <div key={pIdx} className="whitespace-pre-wrap">
-                          {part.text}
-                        </div>
-                      ) : (
-                        <MarkdownLite key={pIdx} content={part.text} />
-                      );
-                    }
-                    if (isToolOrDynamicToolUIPart(part)) {
-                      return (
-                        <ToolStepCard
-                          key={pIdx}
-                          part={part as unknown as Record<string, unknown>}
-                        />
-                      );
-                    }
-                    return null;
-                  })}
-                </div>
-              </div>
-            ))
-          )}
-
-          {isBusy && messages[messages.length - 1]?.role === "user" && (
-            <div className="flex items-center gap-2 text-xs text-sky-400">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Running Control Tower tools...
-            </div>
-          )}
-
-          {error && (
-            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-200">
-              <div className="font-semibold text-rose-300">Query Error</div>
-              <div className="mt-1">{error.message}</div>
-            </div>
-          )}
-        </div>
-
-        {/* Input form */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitQuestion(input);
-          }}
-          className="border-t border-slate-800 bg-slate-950/80 p-4"
-        >
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder='Ask e.g. "Why did fill rate drop in the West last week?"'
-              disabled={isBusy}
-              className="flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-sky-500 focus:outline-none disabled:opacity-60"
+        {/* Content area: Check Permission */}
+        {!permissions.access_ai_copilot ? (
+          <div className="flex-1 p-6 flex items-center justify-center">
+            <AccessRestrictedNotice
+              moduleName="AI Intelligence Copilot"
+              requiredPermission="access_ai_copilot"
+              onOpenSettings={onOpenAiSettings}
             />
-            <button
-              type="submit"
-              disabled={isBusy || !input.trim()}
-              className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-sky-400 disabled:opacity-40"
-            >
-              {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              Ask
-            </button>
           </div>
-        </form>
+        ) : (
+          <>
+            {/* Messages Scroll Area */}
+            <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-6 bg-[#f8fafd]">
+              {messages.length === 0 ? (
+                <div className="space-y-4 pt-4">
+                  <div className="rounded-2xl border border-[#dadce0] bg-white p-5 shadow-xs">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#202124] mb-1">
+                      <FontAwesomeIcon icon={faBolt} className="w-4 h-4 text-[#1a73e8]" />
+                      <span>Ask Plain-English Supply Chain Questions</span>
+                    </div>
+                    <p className="text-xs text-[#5f6368] leading-relaxed">
+                      Powered by Vercel AI SDK and Google Gemini 3.5. Queries are resolved via AST-guarded DuckDB SQL, fuzzy entity lookups, and variance drivers.
+                    </p>
+                  </div>
+
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#5f6368] mb-2 px-1">
+                      Illustrative Executive Questions
+                    </div>
+                    <div className="space-y-1.5">
+                      {STARTER_PROMPTS.map((prompt, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => sendMessage({ text: prompt })}
+                          className="w-full rounded-xl border border-[#dadce0] bg-white p-3 text-left text-xs text-[#3c4043] hover:border-[#1a73e8] hover:bg-[#e8f0fe] hover:text-[#1a73e8] transition-all cursor-pointer shadow-2xs"
+                        >
+                          <span className="font-semibold mr-1.5 text-[#1a73e8]">{idx + 1}.</span>
+                          {prompt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                messages.map((m) => {
+                  const isUser = m.role === "user";
+                  return (
+                    <div
+                      key={m.id}
+                      className={`flex flex-col space-y-1.5 ${isUser ? "items-end" : "items-start"}`}
+                    >
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#5f6368] px-1">
+                        <FontAwesomeIcon icon={isUser ? faUser : faRobot} className="w-3 h-3 text-[#1a73e8]" />
+                        <span>{isUser ? "You" : "Kestrel Copilot"}</span>
+                      </div>
+
+                      <div
+                        className={`max-w-[90%] rounded-2xl p-4 text-xs shadow-2xs ${
+                          isUser
+                            ? "bg-[#1a73e8] text-white rounded-tr-xs"
+                            : "bg-white border border-[#dadce0] text-[#202124] rounded-tl-xs"
+                        }`}
+                      >
+                        {m.parts && m.parts.length > 0 ? (
+                          m.parts.map((part, pIdx) => {
+                            if (isToolOrDynamicToolUIPart(part)) {
+                              return <ToolStepCard key={pIdx} part={part as never} />;
+                            }
+                            if (part.type === "text") {
+                              return <MarkdownLite key={pIdx} text={part.text} />;
+                            }
+                            return null;
+                          })
+                        ) : (
+                          <MarkdownLite text={(m as unknown as { text?: string }).text || ""} />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+
+              {isLoading && (
+                <div className="flex items-center gap-2 text-xs text-[#1a73e8] p-2 bg-[#e8f0fe] rounded-xl w-fit">
+                  <FontAwesomeIcon icon={faSpinner} className="w-3.5 h-3.5 animate-spin" />
+                  <span>Analyzing operational data & calculating drivers...</span>
+                </div>
+              )}
+            </div>
+
+            {/* Input Form */}
+            <form onSubmit={handleSubmit} className="border-t border-[#dadce0] bg-white p-4">
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="Ask a question about fill rate, excursions, carrier leakage, or competitor prices..."
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  disabled={isLoading}
+                  className="flex-1 rounded-xl border border-[#dadce0] bg-[#f8fafd] px-4 py-2.5 text-xs text-[#202124] placeholder-[#80868b] focus:border-[#1a73e8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/20 transition-all disabled:opacity-50"
+                />
+                <button
+                  type="submit"
+                  disabled={isLoading || !input.trim()}
+                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1a73e8] text-white hover:bg-[#1557b0] transition-colors disabled:opacity-40 cursor-pointer shadow-xs shrink-0"
+                >
+                  <FontAwesomeIcon icon={faPaperPlane} className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </form>
+          </>
+        )}
       </div>
     </div>
   );

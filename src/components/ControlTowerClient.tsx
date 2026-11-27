@@ -13,24 +13,36 @@ import {
   CartesianGrid,
   Legend,
 } from "recharts";
+import { motion } from "framer-motion";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  Sparkles,
-  AlertTriangle,
-  ShieldAlert,
-  ThermometerSnowflake,
-  Truck,
-  IndianRupee,
-  Tag,
-  KeyRound,
-  FileText,
-  Loader2,
-  ArrowUpRight,
-  ArrowDownRight,
-  Layers,
-  CheckCircle2,
-} from "lucide-react";
+  faLayerGroup,
+  faTruckFast,
+  faSnowflake,
+  faIndianRupeeSign,
+  faTag,
+  faShieldHalved,
+  faSearch,
+  faSpinner,
+  faFileLines,
+  faTriangleExclamation,
+  faArrowTrendUp,
+  faArrowTrendDown,
+  faArrowRight,
+  faCircleCheck,
+  faSliders,
+  faLock,
+  faKey,
+  faWarehouse,
+  faStore,
+  faRoute,
+  faBolt,
+} from "@fortawesome/free-solid-svg-icons";
 import { PERIOD_RANGES, type GlobalFilters, type PeriodKey, type UnitMode } from "@/lib/types";
-import { AiSettingsModal, loadStoredAiConfig } from "./AiSettingsModal";
+import { useAuth } from "@/lib/auth/context";
+import { GoogleAccountMenu } from "./GoogleAccountMenu";
+import { AdminSettingsDrawer } from "./AdminSettingsDrawer";
+import { AccessRestrictedNotice } from "./AccessRestrictedNotice";
 import { DqAuditDrawer, type DqAuditRow } from "./DqAuditDrawer";
 import { AskAnythingDrawer } from "./AskAnythingDrawer";
 import { MarkdownLite } from "./MarkdownLite";
@@ -60,16 +72,16 @@ function DeltaPill({
   const isPos = delta > 0;
   const isZero = Math.abs(delta) < 0.01;
   if (isZero) {
-    return <span className="text-[11px] font-mono text-slate-400">0.00 {suffix}</span>;
+    return <span className="text-[11px] font-mono text-[#5f6368]">0.00 {suffix}</span>;
   }
   const good = invertGood ? !isPos : isPos;
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 font-mono text-[11px] font-medium ${
-        good ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold ${
+        good ? "bg-[#e6f4ea] text-[#1e8e3e]" : "bg-[#fce8e6] text-[#d93025]"
       }`}
     >
-      {isPos ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+      <FontAwesomeIcon icon={isPos ? faArrowTrendUp : faArrowTrendDown} className="w-2.5 h-2.5" />
       {isPos ? "+" : ""}
       {delta.toFixed(2)} {suffix}
     </span>
@@ -79,21 +91,22 @@ function DeltaPill({
 type ActiveTab = "OVERVIEW" | "SERVICE" | "COLD_CHAIN" | "MONEY" | "PRICE";
 
 export function ControlTowerClient({ initialData }: { initialData: DashboardPayload }) {
+  const { user, permissions } = useAuth();
   const [data, setData] = useState<DashboardPayload>(initialData);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>("OVERVIEW");
 
   const [filters, setFilters] = useState<GlobalFilters>({
     period: "Q1_FY27",
-    region: "ALL",
-    unit: "CASE",
+    region: user.assignedRegion && !permissions.view_all_regions ? user.assignedRegion : "ALL",
+    unit: user.preferredUnit === "eaches" ? "EACH" : "CASE",
     includePendingReturns: false,
     includeDisputedFreight: false,
     includeOutOfStockPrices: false,
   });
 
   const [aiConfig, setAiConfig] = useState<RuntimeAiConfig | undefined>(undefined);
-  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [adminSettingsOpen, setAdminSettingsOpen] = useState(false);
   const [dqOpen, setDqOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [queuedQuestion, setQueuedQuestion] = useState<string | null>(null);
@@ -102,8 +115,40 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
   const [briefLoading, setBriefLoading] = useState(false);
   const [briefError, setBriefError] = useState<string | null>(null);
 
+  // Sync persona preferences (e.g. Rakesh -> Eaches, Sanjay -> West)
   useEffect(() => {
-    setAiConfig(loadStoredAiConfig());
+    let changed = false;
+    const nextFilters = { ...filters };
+
+    if (!permissions.view_all_regions && user.assignedRegion && nextFilters.region !== user.assignedRegion) {
+      nextFilters.region = user.assignedRegion;
+      changed = true;
+    }
+
+    if (user.preferredUnit === "eaches" && nextFilters.unit !== "EACH") {
+      nextFilters.unit = "EACH";
+      changed = true;
+    } else if (user.preferredUnit === "cases" && nextFilters.unit !== "CASE" && user.role !== "COMMERCIAL_LEAD") {
+      nextFilters.unit = "CASE";
+      changed = true;
+    }
+
+    if (changed) {
+      setFilters(nextFilters);
+      fetchDashboard(nextFilters);
+    }
+  }, [user.id, permissions.view_all_regions, user.assignedRegion, user.preferredUnit]);
+
+  // Global Keyboard Shortcut: ⌘K / Ctrl+K opens Copilot
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCopilotOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   const fetchDashboard = useCallback(async (nextFilters: GlobalFilters) => {
@@ -128,6 +173,10 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
   }, []);
 
   const updateFilter = <K extends keyof GlobalFilters>(key: K, val: GlobalFilters[K]) => {
+    // If region restricted, prevent changing away from assigned region
+    if (key === "region" && !permissions.view_all_regions && user.assignedRegion && val !== user.assignedRegion) {
+      return;
+    }
     const next = { ...filters, [key]: val };
     setFilters(next);
     setBriefText(null);
@@ -171,42 +220,71 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
   const activeRegionObj = regions.find((r) => r.region_name === filters.region);
   const hasAnyAiKey = Boolean(data.aiStatus?.configured || aiConfig?.apiKey);
 
+  interface NavTabItem {
+    id: ActiveTab;
+    label: string;
+    icon: typeof faLayerGroup;
+    restricted?: boolean;
+  }
+
+  const navigationTabs: NavTabItem[] = [
+    { id: "OVERVIEW", label: "Command Center", icon: faLayerGroup },
+    { id: "SERVICE", label: "1. Service & Catalog", icon: faTruckFast },
+    { id: "COLD_CHAIN", label: "2. Cold Chain & Expiry", icon: faSnowflake },
+    { id: "MONEY", label: "3. Money & Carriers", icon: faIndianRupeeSign, restricted: !permissions.view_financial_leakage },
+    { id: "PRICE", label: "4. Shelf Price (BazaarPulse)", icon: faTag, restricted: !permissions.view_competitor_pricing },
+  ];
+
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Persistent Top Control Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0b101b]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 lg:px-6">
-          {/* Brand */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 font-black text-slate-950 shadow-lg shadow-sky-500/20">
-              KP
+    <div className="min-h-screen flex flex-col bg-[#f8fafd] text-[#202124]">
+      {/* Google Workspace Header Bar */}
+      <header className="sticky top-0 z-30 bg-white border-b border-[#dadce0] shadow-xs">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-4 py-2.5 lg:px-6">
+          {/* Brand & Identity */}
+          <div className="flex items-center space-x-3">
+            <div className="w-8 h-8 rounded-lg bg-[#1a73e8] text-white flex items-center justify-center font-bold text-sm shadow-xs">
+              K
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold tracking-tight text-white sm:text-base">
-                  Kestrel Provisions · Supply Chain Control Tower
+              <div className="flex items-center space-x-2">
+                <h1 className="text-sm font-semibold tracking-tight text-[#202124]">
+                  Kestrel Control Tower
                 </h1>
-                {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />}
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#e8f0fe] text-[#1a73e8] font-medium hidden sm:inline">
+                  Q1 FY27
+                </span>
+                {loading && <FontAwesomeIcon icon={faSpinner} className="w-3 h-3 text-[#1a73e8] animate-spin" />}
               </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                <span>Snapshot: 30 Jun 2026 (FY27 Q1)</span>
+              <div className="text-[11px] text-[#5f6368] hidden md:block">
+                <span>Food & Grocery Supply Chain</span>
                 {activeRegionObj && (
-                  <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-sky-300">
-                    RM: {activeRegionObj.regional_manager} ({activeRegionObj.hq_city})
+                  <span className="ml-1.5 text-[#1a73e8] font-medium">
+                    · RM: {activeRegionObj.regional_manager} ({activeRegionObj.hq_city})
                   </span>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Global Controls */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Period Selector (Defaults to Q1 FY27 for Board) */}
+          {/* Centered Google Search / Copilot Pill Bar */}
+          <button
+            type="button"
+            onClick={() => askCopilot()}
+            className="hidden md:flex items-center space-x-2.5 w-full max-w-md px-4 py-2 rounded-full bg-[#f1f3f4] hover:bg-[#e8eaed] text-[#5f6368] hover:text-[#202124] transition-all text-xs border border-transparent hover:border-[#dadce0] cursor-pointer"
+          >
+            <FontAwesomeIcon icon={faSearch} className="w-3.5 h-3.5 text-[#5f6368]" />
+            <span className="flex-1 text-left truncate">Search outlets, routes, or ask plain English questions...</span>
+            <kbd className="px-1.5 py-0.5 rounded bg-white border border-[#dadce0] text-[10px] font-mono text-[#80868b] shadow-2xs">⌘K</kbd>
+          </button>
+
+          {/* Operational Controls & Profile Avatar */}
+          <div className="flex items-center space-x-2">
+            {/* Period Selector */}
             <select
               aria-label="Select Period"
               value={filters.period}
               onChange={(e) => updateFilter("period", e.target.value as PeriodKey)}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white focus:border-sky-500 focus:outline-none"
+              className="rounded-lg border border-[#dadce0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1a73e8] cursor-pointer shadow-2xs"
             >
               {Object.values(PERIOD_RANGES).map((p) => (
                 <option key={p.key} value={p.key}>
@@ -215,32 +293,40 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
               ))}
             </select>
 
-            {/* Region Selector (Regional Manager views) */}
-            <select
-              aria-label="Select Region"
-              value={filters.region}
-              onChange={(e) => updateFilter("region", e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white focus:border-sky-500 focus:outline-none"
-            >
-              <option value="ALL">All India (5 Regions)</option>
-              {regions.map((r) => (
-                <option key={r.region_name} value={r.region_name}>
-                  {r.region_name} — {r.regional_manager}
-                </option>
-              ))}
-            </select>
+            {/* Region Selector (with RBAC enforcement) */}
+            <div className="relative">
+              <select
+                aria-label="Select Region"
+                value={filters.region}
+                disabled={!permissions.view_all_regions && Boolean(user.assignedRegion)}
+                onChange={(e) => updateFilter("region", e.target.value)}
+                className={`rounded-lg border border-[#dadce0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#202124] focus:outline-none focus:ring-2 focus:ring-[#1a73e8] cursor-pointer shadow-2xs ${
+                  !permissions.view_all_regions ? "opacity-90 bg-[#f8fafd] cursor-not-allowed pr-6" : ""
+                }`}
+              >
+                {permissions.view_all_regions && <option value="ALL">All India (5 Regions)</option>}
+                {regions.map((r) => (
+                  <option key={r.region_name} value={r.region_name}>
+                    {r.region_name} ({r.regional_manager})
+                  </option>
+                ))}
+              </select>
+              {!permissions.view_all_regions && (
+                <FontAwesomeIcon icon={faLock} className="w-2.5 h-2.5 text-[#80868b] absolute right-2 top-2.5 pointer-events-none" />
+              )}
+            </div>
 
-            {/* Cases <-> Eaches Toggle (Divya vs Rakesh reconciliation) */}
-            <div className="flex items-center rounded-lg border border-slate-700 bg-slate-900 p-0.5 text-xs">
+            {/* Cases <-> Eaches Toggle (Rakesh vs Divya) */}
+            <div className="flex items-center rounded-lg border border-[#dadce0] bg-[#f1f3f4] p-0.5 text-xs shadow-2xs">
               {(["CASE", "EACH"] as UnitMode[]).map((u) => (
                 <button
                   key={u}
                   type="button"
                   onClick={() => updateFilter("unit", u)}
-                  className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                  className={`rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
                     filters.unit === u
-                      ? "bg-sky-500 text-slate-950"
-                      : "text-slate-400 hover:text-white"
+                      ? "bg-white text-[#1a73e8] shadow-xs"
+                      : "text-[#5f6368] hover:text-[#202124]"
                   }`}
                 >
                   {u === "CASE" ? "Cases (Ops)" : "Eaches (Sales)"}
@@ -248,70 +334,49 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
               ))}
             </div>
 
-            {/* Data Quality Ledger Badge */}
+            {/* DQ Audit Ledger Badge */}
             <button
               type="button"
               onClick={() => setDqOpen(true)}
-              className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/20"
+              className="flex items-center space-x-1.5 rounded-lg border border-[#feefc3] bg-[#fef7e0] px-2.5 py-1.5 text-xs font-semibold text-[#e37400] hover:bg-[#feefc3] transition-colors cursor-pointer shadow-2xs"
             >
-              <ShieldAlert className="h-3.5 w-3.5 text-amber-400" />
-              <span>{(data.dqAudit || []).length} DQ Caveats</span>
+              <FontAwesomeIcon icon={faShieldHalved} className="w-3 h-3 text-[#e37400]" />
+              <span className="hidden sm:inline">{(data.dqAudit || []).length} DQ Caveats</span>
             </button>
 
-            {/* AI Key Status */}
-            <button
-              type="button"
-              onClick={() => setAiSettingsOpen(true)}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
-              title="Configure LLM API Key"
-            >
-              {hasAnyAiKey ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-              ) : (
-                <KeyRound className="h-3.5 w-3.5 text-amber-400" />
-              )}
-              <span className="hidden sm:inline">{hasAnyAiKey ? "AI Ready" : "AI Key"}</span>
-            </button>
-
-            {/* Slide-Over Ask-Anything Copilot Trigger */}
-            <button
-              type="button"
-              onClick={() => askCopilot()}
-              className="flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-md shadow-sky-500/20 transition hover:bg-sky-400"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Ask Anything
-            </button>
+            {/* Google Profile Avatar Dropdown Menu */}
+            <GoogleAccountMenu onOpenSettings={() => setAdminSettingsOpen(true)} />
           </div>
         </div>
 
-        {/* Navigation Sub-Bar */}
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 overflow-x-auto border-t border-slate-800/60 px-4 lg:px-6">
+        {/* Navigation Sub-Bar (Material Tabs with Framer Motion) */}
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 overflow-x-auto border-t border-[#f1f3f4] px-4 lg:px-6 bg-white">
           <nav className="flex items-center gap-1 py-1.5 text-xs">
-            {(
-              [
-                { id: "OVERVIEW", label: "Command Center (All 4 Quadrants)", icon: Layers },
-                { id: "SERVICE", label: "1. Service & Catalog", icon: Truck },
-                { id: "COLD_CHAIN", label: "2. Cold Chain & Expiry", icon: ThermometerSnowflake },
-                { id: "MONEY", label: "3. Money & Carriers", icon: IndianRupee },
-                { id: "PRICE", label: "4. Shelf Price (BazaarPulse)", icon: Tag },
-              ] as const
-            ).map((tab) => {
-              const Icon = tab.icon;
+            {navigationTabs.map((tab) => {
               const active = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium whitespace-nowrap transition ${
+                  onClick={() => setActiveTab(tab.id as ActiveTab)}
+                  className={`relative flex items-center space-x-2 px-3.5 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     active
-                      ? "bg-slate-800 text-sky-300 border border-slate-700"
-                      : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+                      ? "text-[#1a73e8] font-semibold"
+                      : "text-[#5f6368] hover:text-[#202124] hover:bg-[#f1f3f4]"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  {tab.label}
+                  {active && (
+                    <motion.div
+                      layoutId="activeTabBadge"
+                      className="absolute inset-0 bg-[#e8f0fe] rounded-lg -z-10"
+                      transition={{ type: "spring", stiffness: 350, damping: 30 }}
+                    />
+                  )}
+                  <FontAwesomeIcon icon={tab.icon} className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                  {tab.restricted && (
+                    <FontAwesomeIcon icon={faLock} className="w-2.5 h-2.5 text-[#80868b] ml-0.5" />
+                  )}
                 </button>
               );
             })}
@@ -321,38 +386,27 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
             type="button"
             onClick={generateExecutiveBrief}
             disabled={briefLoading}
-            className="my-1 flex shrink-0 items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-medium text-sky-300 hover:bg-sky-500/20 disabled:opacity-50"
+            className="my-1 flex shrink-0 items-center space-x-1.5 rounded-lg border border-[#dadce0] bg-white px-3 py-1 text-xs font-semibold text-[#1a73e8] hover:bg-[#f8fafd] disabled:opacity-50 transition-colors cursor-pointer shadow-2xs"
           >
             {briefLoading ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <FontAwesomeIcon icon={faSpinner} className="w-3 h-3 animate-spin text-[#1a73e8]" />
             ) : (
-              <FileText className="h-3.5 w-3.5" />
+              <FontAwesomeIcon icon={faFileLines} className="w-3 h-3 text-[#1a73e8]" />
             )}
-            60s AI Morning Brief
+            <span>60s AI Morning Brief</span>
           </button>
         </div>
       </header>
 
-      {/* Main Content */}
+      {/* Main Content Canvas */}
       <main className="mx-auto w-full max-w-[1600px] flex-1 space-y-5 px-4 py-5 lg:px-6">
-        {/* Optional External Bundle Missing Banner */}
-        {!data.meta?.externalLoaded && (
-          <div className="flex items-center justify-between rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-            <span>
-              External Partner API & BazaarPulse cache not loaded yet. Run{" "}
-              <code className="rounded bg-slate-900 px-1.5 py-0.5">npm run ingest</code> to populate
-              carrier freight invoices and shelf prices.
-            </span>
-          </div>
-        )}
-
         {/* On-Demand AI Executive Brief Panel */}
         {(briefText || briefError) && (
-          <div className="rounded-xl border border-sky-500/30 bg-slate-900/80 p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-300">
-                <Sparkles className="h-4 w-4" /> Executive Risk Brief ·{" "}
-                {data.meta?.periodRange?.label} · {filters.region}
+          <div className="rounded-2xl border border-[#d2e3fc] bg-white p-5 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-[#1a73e8]">
+                <FontAwesomeIcon icon={faBolt} className="w-3.5 h-3.5" />
+                <span>Executive Risk Brief · {data.meta?.periodRange?.label} · {filters.region}</span>
               </div>
               <button
                 type="button"
@@ -360,21 +414,14 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                   setBriefText(null);
                   setBriefError(null);
                 }}
-                className="text-xs text-slate-400 hover:text-white"
+                className="text-xs text-[#5f6368] hover:text-[#202124] cursor-pointer"
               >
                 Dismiss
               </button>
             </div>
             {briefError ? (
-              <div className="flex items-center justify-between text-xs text-amber-300">
+              <div className="flex items-center justify-between text-xs text-[#d93025] p-3 bg-[#fce8e6] rounded-xl">
                 <span>{briefError}</span>
-                <button
-                  type="button"
-                  onClick={() => setAiSettingsOpen(true)}
-                  className="rounded bg-amber-400 px-2.5 py-1 font-semibold text-slate-950"
-                >
-                  Configure Key
-                </button>
               </div>
             ) : (
               briefText && <MarkdownLite content={briefText} />
@@ -383,95 +430,95 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
         )}
 
         {/* 6-Card Executive KPI Strip (Always visible) */}
-        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {/* 1. Fill Rate */}
-          <div className="rounded-xl border border-slate-800 bg-[#111827] p-3.5">
-            <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
-              <span>FILL RATE ({filters.unit}S)</span>
+          <div className="rounded-2xl border border-[#dadce0] bg-white p-4 shadow-2xs">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-[#5f6368] uppercase tracking-wider">
+              <span>Fill Rate ({filters.unit}s)</span>
               <DeltaPill delta={kpis.fillRateDeltaPts} />
             </div>
-            <div className="mt-1.5 text-2xl font-bold tracking-tight text-white">
+            <div className="mt-1.5 text-2xl font-bold tracking-tight text-[#202124]">
               {kpis.fillRatePct.toFixed(2)}%
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-800/80 pt-1.5">
+            <div className="mt-2 flex items-center justify-between text-[11px] text-[#5f6368] border-t border-[#f1f3f4] pt-1.5 font-medium">
               <span>Cases: {kpis.caseFillRatePct}%</span>
               <span>Eaches: {kpis.eachFillRatePct}%</span>
             </div>
           </div>
 
           {/* 2. Operational OTIF */}
-          <div className="rounded-xl border border-slate-800 bg-[#111827] p-3.5">
-            <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
-              <span>OPERATIONAL OTIF</span>
+          <div className="rounded-2xl border border-[#dadce0] bg-white p-4 shadow-2xs">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-[#5f6368] uppercase tracking-wider">
+              <span>Operational OTIF</span>
               <DeltaPill delta={kpis.otifDeltaPts} />
             </div>
-            <div className="mt-1.5 text-2xl font-bold tracking-tight text-white">
+            <div className="mt-1.5 text-2xl font-bold tracking-tight text-[#202124]">
               {kpis.otifPct.toFixed(2)}%
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-800/80 pt-1.5">
+            <div className="mt-2 flex items-center justify-between text-[11px] text-[#5f6368] border-t border-[#f1f3f4] pt-1.5 font-medium">
               <span>On-Time ≤30m: {kpis.onTimePct}%</span>
               <span>Full: {kpis.inFullPct}%</span>
             </div>
           </div>
 
           {/* 3. Cold Chain Excursions */}
-          <div className="rounded-xl border border-slate-800 bg-[#111827] p-3.5">
-            <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
-              <span>CHILLED EXCURSIONS</span>
+          <div className="rounded-2xl border border-[#dadce0] bg-white p-4 shadow-2xs">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-[#5f6368] uppercase tracking-wider">
+              <span>Chilled Excursions</span>
               <DeltaPill delta={kpis.chilledExcursionsDelta} suffix="/100" invertGood />
             </div>
-            <div className="mt-1.5 text-2xl font-bold tracking-tight text-amber-300">
+            <div className="mt-1.5 text-2xl font-bold tracking-tight text-[#e37400]">
               {kpis.chilledExcursionsPer100.toFixed(2)}
-              <span className="ml-1 text-xs font-normal text-slate-400">/ 100</span>
+              <span className="ml-1 text-xs font-normal text-[#5f6368]">/ 100</span>
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-800/80 pt-1.5">
+            <div className="mt-2 flex items-center justify-between text-[11px] text-[#5f6368] border-t border-[#f1f3f4] pt-1.5 font-medium">
               <span>Non-reefer: {kpis.reeferMismatchCount.toLocaleString()}</span>
-              <span>90+ Stock: {formatInrCompact(kpis.nearExpiryValueInr)}</span>
+              <span>Risk: {formatInrCompact(kpis.nearExpiryValueInr)}</span>
             </div>
           </div>
 
           {/* 4. Freight / Delivered Case */}
-          <div className="rounded-xl border border-slate-800 bg-[#111827] p-3.5">
-            <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
-              <span>FREIGHT / DELIV. CASE</span>
+          <div className="rounded-2xl border border-[#dadce0] bg-white p-4 shadow-2xs">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-[#5f6368] uppercase tracking-wider">
+              <span>Freight / Deliv. Case</span>
               <DeltaPill delta={kpis.freightPerCaseDeltaInr} suffix="₹" invertGood />
             </div>
-            <div className="mt-1.5 text-2xl font-bold tracking-tight text-white">
+            <div className="mt-1.5 text-2xl font-bold tracking-tight text-[#202124]">
               ₹{kpis.freightPerCaseInr.toFixed(2)}
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-800/80 pt-1.5">
+            <div className="mt-2 flex items-center justify-between text-[11px] text-[#5f6368] border-t border-[#f1f3f4] pt-1.5 font-medium">
               <span>Total: {formatInrCompact(kpis.totalFreightInr)}</span>
               <span>Detention: {formatInrCompact(kpis.totalDetentionInr)}</span>
             </div>
           </div>
 
           {/* 5. Returns & Credit Notes Leakage */}
-          <div className="rounded-xl border border-slate-800 bg-[#111827] p-3.5">
-            <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
-              <span>RETURNS % DISPATCH</span>
+          <div className="rounded-2xl border border-[#dadce0] bg-white p-4 shadow-2xs">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-[#5f6368] uppercase tracking-wider">
+              <span>Returns % Dispatch</span>
               <DeltaPill delta={kpis.returnsPctDeltaPts} invertGood />
             </div>
-            <div className="mt-1.5 text-2xl font-bold tracking-tight text-rose-300">
+            <div className="mt-1.5 text-2xl font-bold tracking-tight text-[#d93025]">
               {kpis.returnsPctOfDispatch.toFixed(2)}%
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-800/80 pt-1.5">
+            <div className="mt-2 flex items-center justify-between text-[11px] text-[#5f6368] border-t border-[#f1f3f4] pt-1.5 font-medium">
               <span>Credits: {formatInrCompact(kpis.totalReturnsInr)}</span>
-              <span>Cold-Chain: {formatInrCompact(kpis.coldChainReturnsInr)}</span>
+              <span>Cold: {formatInrCompact(kpis.coldChainReturnsInr)}</span>
             </div>
           </div>
 
           {/* 6. Shelf Price Gap vs MRP */}
-          <div className="rounded-xl border border-slate-800 bg-[#111827] p-3.5">
-            <div className="flex items-center justify-between text-[11px] font-medium text-slate-400">
-              <span>SHELF PRICE VS MRP</span>
-              <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
+          <div className="rounded-2xl border border-[#dadce0] bg-white p-4 shadow-2xs">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-[#5f6368] uppercase tracking-wider">
+              <span>Shelf Price vs MRP</span>
+              <span className="rounded-full bg-[#e8f0fe] px-1.5 py-0.5 font-mono text-[10px] text-[#1a73e8] font-semibold">
                 {kpis.monitoredSkusCount} SKUs
               </span>
             </div>
-            <div className="mt-1.5 text-2xl font-bold tracking-tight text-sky-300">
+            <div className="mt-1.5 text-2xl font-bold tracking-tight text-[#1a73e8]">
               {kpis.avgPriceGapVsMrpPct !== null ? `${kpis.avgPriceGapVsMrpPct}%` : "N/A"}
             </div>
-            <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-800/80 pt-1.5">
+            <div className="mt-2 flex items-center justify-between text-[11px] text-[#5f6368] border-t border-[#f1f3f4] pt-1.5 font-medium">
               <span>
                 {kpis.avgPriceGapVsMrpPct !== null
                   ? `Below MRP (${kpis.undercutListingsCount}/${kpis.totalPriceListings})`
@@ -487,13 +534,13 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
             {/* 2x2 Immediate Worst Performers Grid */}
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               {/* Panel 1: Worst Active Outlets by Fill Rate */}
-              <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
+              <div className="rounded-2xl border border-[#dadce0] bg-white p-5 shadow-2xs">
                 <div className="mb-3 flex items-center justify-between">
                   <div>
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-rose-300">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[#d93025]">
                       Worst Performing Outlets · {filters.unit} Fill Rate
                     </h2>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-[#5f6368]">
                       Clean active outlets only (excludes test TST*, closed & soft-deleted)
                     </p>
                   </div>
@@ -504,7 +551,7 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                         "Which five outlets had the lowest case fill rate last month, excluding closed and test outlets?"
                       )
                     }
-                    className="text-[11px] font-medium text-sky-400 hover:underline"
+                    className="text-[11px] font-semibold text-[#1a73e8] hover:underline cursor-pointer"
                   >
                     Investigate in Copilot →
                   </button>
@@ -512,35 +559,35 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-800 text-[11px] text-slate-400">
-                        <th className="pb-2 font-medium">Outlet</th>
-                        <th className="pb-2 font-medium">City · Ch</th>
-                        <th className="pb-2 text-right font-medium">Orders</th>
-                        <th className="pb-2 text-right font-medium">Fill %</th>
-                        <th className="pb-2 text-right font-medium">Short Value</th>
+                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                        <th className="py-2 px-2.5 font-semibold">Outlet</th>
+                        <th className="py-2 px-2.5 font-semibold">City · Ch</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Orders</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Fill %</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Short Value</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/60">
+                    <tbody className="divide-y divide-[#f1f3f4]">
                       {(wp.outlets || []).map((o: Record<string, unknown>) => (
-                        <tr key={String(o.outlet_code)} className="hover:bg-slate-800/40">
-                          <td className="py-2 pr-2">
-                            <span className="font-mono text-[11px] text-sky-300">
+                        <tr key={String(o.outlet_code)} className="hover:bg-[#f8fafd] transition-colors">
+                          <td className="py-2 px-2.5">
+                            <span className="font-mono text-[11px] text-[#1a73e8] font-medium">
                               {String(o.outlet_code)}
                             </span>{" "}
-                            <span className="font-medium text-slate-200">
+                            <span className="font-semibold text-[#202124]">
                               {String(o.outlet_name)}
                             </span>
                           </td>
-                          <td className="py-2 pr-2 text-slate-400">
+                          <td className="py-2 px-2.5 text-[#5f6368]">
                             {String(o.city)} · {String(o.channel)}
                           </td>
-                          <td className="py-2 text-right font-mono text-slate-300">
+                          <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
                             {String(o.orders_count)}
                           </td>
-                          <td className="py-2 text-right font-mono font-bold text-rose-400">
+                          <td className="py-2 px-2.5 text-right font-mono font-bold text-[#d93025]">
                             {Number(o.fill_rate_pct).toFixed(2)}%
                           </td>
-                          <td className="py-2 text-right font-mono text-slate-300">
+                          <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
                             {formatInrCompact(Number(o.short_value_inr))}
                           </td>
                         </tr>
@@ -551,13 +598,13 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
               </div>
 
               {/* Panel 2: Worst Routes (>2h Late) + Systemic Breach Banner */}
-              <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
+              <div className="rounded-2xl border border-[#dadce0] bg-white p-5 shadow-2xs">
                 <div className="mb-2 flex items-center justify-between">
                   <div>
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[#e37400]">
                       Worst Delivery Routes · Severe Delays (&gt;2h Late)
                     </h2>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-[#5f6368]">
                       Ranked by share of dispatches exceeding 120 minutes delay
                     </p>
                   </div>
@@ -568,15 +615,15 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                         "Which routes are more than two hours late on more than one delivery in ten?"
                       )
                     }
-                    className="text-[11px] font-medium text-sky-400 hover:underline"
+                    className="text-[11px] font-semibold text-[#1a73e8] hover:underline cursor-pointer"
                   >
                     Diagnose Routes →
                   </button>
                 </div>
 
                 {wp.routesBreachSummary && (
-                  <div className="mb-2.5 flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-200">
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <div className="mb-2.5 flex items-center gap-2 rounded-xl border border-[#feefc3] bg-[#fef7e0] px-3.5 py-2 text-[11px] text-[#e37400]">
+                    <FontAwesomeIcon icon={faTriangleExclamation} className="w-3.5 h-3.5 shrink-0 text-[#e37400]" />
                     <span>
                       <strong>Systemic SLA Breach:</strong>{" "}
                       {wp.routesBreachSummary.breaching_routes} of{" "}
@@ -590,33 +637,33 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-800 text-[11px] text-slate-400">
-                        <th className="pb-2 font-medium">Route</th>
-                        <th className="pb-2 font-medium">DC · Region</th>
-                        <th className="pb-2 text-right font-medium">Dispatches</th>
-                        <th className="pb-2 text-right font-medium">&gt;2h Late %</th>
-                        <th className="pb-2 text-right font-medium">OTIF %</th>
+                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                        <th className="py-2 px-2.5 font-semibold">Route</th>
+                        <th className="py-2 px-2.5 font-semibold">DC · Region</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Dispatches</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">&gt;2h Late %</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">OTIF %</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/60">
+                    <tbody className="divide-y divide-[#f1f3f4]">
                       {(wp.routes || []).map((rt: Record<string, unknown>) => (
-                        <tr key={String(rt.route_code)} className="hover:bg-slate-800/40">
-                          <td className="py-2 pr-2">
-                            <span className="font-mono text-[11px] text-amber-300">
+                        <tr key={String(rt.route_code)} className="hover:bg-[#f8fafd] transition-colors">
+                          <td className="py-2 px-2.5">
+                            <span className="font-mono text-[11px] text-[#e37400] font-medium">
                               {String(rt.route_code)}
                             </span>{" "}
-                            <span className="text-slate-200">{String(rt.route_name)}</span>
+                            <span className="text-[#202124] font-medium">{String(rt.route_name)}</span>
                           </td>
-                          <td className="py-2 pr-2 text-slate-400">
+                          <td className="py-2 px-2.5 text-[#5f6368]">
                             {String(rt.warehouse_code)} · {String(rt.region_name)}
                           </td>
-                          <td className="py-2 text-right font-mono text-slate-300">
+                          <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
                             {String(rt.deliveries_count)}
                           </td>
-                          <td className="py-2 text-right font-mono font-bold text-amber-400">
+                          <td className="py-2 px-2.5 text-right font-mono font-bold text-[#e37400]">
                             {Number(rt.late_gt_2h_pct).toFixed(1)}%
                           </td>
-                          <td className="py-2 text-right font-mono text-slate-300">
+                          <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
                             {Number(rt.otif_pct).toFixed(1)}%
                           </td>
                         </tr>
@@ -626,55 +673,54 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                 </div>
               </div>
 
-              {/* Panel 3: All 8 Distribution Centres Scorecard */}
-              <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
+              {/* Panel 3: Distribution Centres Scorecard */}
+              <div className="rounded-2xl border border-[#dadce0] bg-white p-5 shadow-2xs">
                 <div className="mb-3 flex items-center justify-between">
                   <div>
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-sky-300">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[#1a73e8]">
                       Distribution Centre Scorecard (Service · Cold Chain · Freight ₹/Case)
                     </h2>
-                    <p className="text-[11px] text-slate-400">
-                      Reconciles Case Fill, Each Fill, Operational OTIF, Excursions & Partner API
-                      Freight
+                    <p className="text-[11px] text-[#5f6368]">
+                      Reconciles Case Fill, Each Fill, Operational OTIF, Excursions & Freight
                     </p>
                   </div>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-800 text-[11px] text-slate-400">
-                        <th className="pb-2 font-medium">Warehouse</th>
-                        <th className="pb-2 text-right font-medium">Case Fill</th>
-                        <th className="pb-2 text-right font-medium">Each Fill</th>
-                        <th className="pb-2 text-right font-medium">OTIF %</th>
-                        <th className="pb-2 text-right font-medium">Exc/100</th>
-                        <th className="pb-2 text-right font-medium">Freight/Case</th>
+                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                        <th className="py-2 px-2.5 font-semibold">Warehouse</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Case Fill</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Each Fill</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">OTIF %</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Exc/100</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Freight/Case</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/60">
+                    <tbody className="divide-y divide-[#f1f3f4]">
                       {(wp.warehouses || []).map((w: Record<string, unknown>) => (
-                        <tr key={String(w.warehouse_code)} className="hover:bg-slate-800/40">
-                          <td className="py-2 pr-2">
-                            <span className="font-mono text-[11px] text-sky-300">
+                        <tr key={String(w.warehouse_code)} className="hover:bg-[#f8fafd] transition-colors">
+                          <td className="py-2 px-2.5">
+                            <span className="font-mono text-[11px] text-[#1a73e8] font-medium">
                               {String(w.warehouse_code)}
                             </span>{" "}
-                            <span className="font-medium text-slate-200">
+                            <span className="font-semibold text-[#202124]">
                               {String(w.warehouse_name)}
                             </span>
                           </td>
-                          <td className="py-2 text-right font-mono text-slate-200">
+                          <td className="py-2 px-2.5 text-right font-mono text-[#202124]">
                             {Number(w.case_fill_rate_pct).toFixed(2)}%
                           </td>
-                          <td className="py-2 text-right font-mono text-slate-400">
+                          <td className="py-2 px-2.5 text-right font-mono text-[#5f6368]">
                             {Number(w.each_fill_rate_pct).toFixed(2)}%
                           </td>
-                          <td className="py-2 text-right font-mono font-semibold text-white">
+                          <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#1a73e8]">
                             {Number(w.otif_pct).toFixed(2)}%
                           </td>
-                          <td className="py-2 text-right font-mono text-amber-300">
+                          <td className="py-2 px-2.5 text-right font-mono text-[#e37400]">
                             {Number(w.excursions_per_100_chilled || 0).toFixed(2)}
                           </td>
-                          <td className="py-2 text-right font-mono font-semibold text-emerald-300">
+                          <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#1e8e3e]">
                             ₹{Number(w.freight_per_case_inr || 0).toFixed(2)}
                           </td>
                         </tr>
@@ -684,14 +730,14 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                 </div>
               </div>
 
-              {/* Panel 4: Category Financial Leakage & Leading Return Reason */}
-              <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
+              {/* Panel 4: Category Financial Leakage */}
+              <div className="rounded-2xl border border-[#dadce0] bg-white p-5 shadow-2xs">
                 <div className="mb-3 flex items-center justify-between">
                   <div>
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-                      Category Margin Leakage · Credit Notes vs Dispatch Value
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[#1e8e3e]">
+                      Category Margin Leakage · Credit Notes vs Dispatch
                     </h2>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-[#5f6368]">
                       Approved credit notes as % of clean line-level dispatch value
                     </p>
                   </div>
@@ -702,7 +748,7 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                         "Which categories drive the largest value of returns, and what is the leading reason code?"
                       )
                     }
-                    className="text-[11px] font-medium text-sky-400 hover:underline"
+                    className="text-[11px] font-semibold text-[#1a73e8] hover:underline cursor-pointer"
                   >
                     Drill into Returns →
                   </button>
@@ -710,28 +756,28 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-800 text-[11px] text-slate-400">
-                        <th className="pb-2 font-medium">Category</th>
-                        <th className="pb-2 text-right font-medium">Dispatch Value</th>
-                        <th className="pb-2 text-right font-medium">Returns Value</th>
-                        <th className="pb-2 text-right font-medium">Leakage %</th>
-                        <th className="pb-2 font-medium pl-3">Top Reason</th>
+                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                        <th className="py-2 px-2.5 font-semibold">Category</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Dispatch Value</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Returns Value</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Leakage %</th>
+                        <th className="py-2 px-2.5 font-semibold pl-3">Top Reason</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/60">
+                    <tbody className="divide-y divide-[#f1f3f4]">
                       {(wp.categories || []).map((c: Record<string, unknown>) => (
-                        <tr key={String(c.category)} className="hover:bg-slate-800/40">
-                          <td className="py-2 font-medium text-slate-200">{String(c.category)}</td>
-                          <td className="py-2 text-right font-mono text-slate-300">
+                        <tr key={String(c.category)} className="hover:bg-[#f8fafd] transition-colors">
+                          <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(c.category)}</td>
+                          <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
                             {formatInrCompact(Number(c.dispatch_value_inr))}
                           </td>
-                          <td className="py-2 text-right font-mono font-semibold text-rose-300">
+                          <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#d93025]">
                             {formatInrCompact(Number(c.returns_value_inr))}
                           </td>
-                          <td className="py-2 text-right font-mono text-rose-400">
+                          <td className="py-2 px-2.5 text-right font-mono font-bold text-[#d93025]">
                             {Number(c.returns_pct_of_dispatch).toFixed(2)}%
                           </td>
-                          <td className="py-2 pl-3 text-slate-300">{String(c.leading_reason)}</td>
+                          <td className="py-2 px-2.5 pl-3 text-[#3c4043]">{String(c.leading_reason)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -742,25 +788,25 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
 
             {/* Regional Manager Comparison + 18m Trend */}
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-              <div className="xl:col-span-5 rounded-xl border border-slate-800 bg-[#111827] p-4">
-                <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-200">
+              <div className="xl:col-span-5 rounded-2xl border border-[#dadce0] bg-white p-5 shadow-2xs">
+                <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-[#202124]">
                   Regional Performance Matrix ({data.meta?.periodRange?.label})
                 </h3>
-                <p className="mb-3 text-[11px] text-slate-400">
+                <p className="mb-3 text-[11px] text-[#5f6368]">
                   Click any region to filter the entire Control Tower for that Regional Manager
                 </p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-800 text-[11px] text-slate-400">
-                        <th className="pb-2">Region · RM</th>
-                        <th className="pb-2 text-right">Case Fill</th>
-                        <th className="pb-2 text-right">Each Fill</th>
-                        <th className="pb-2 text-right">OTIF %</th>
-                        <th className="pb-2 text-right">&gt;2h Late</th>
+                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                        <th className="py-2 px-2.5 font-semibold">Region · RM</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Case Fill</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Each Fill</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">OTIF %</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">&gt;2h Late</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/60">
+                    <tbody className="divide-y divide-[#f1f3f4]">
                       {(data.service?.byRegion || []).map((rg: Record<string, unknown>) => {
                         const selected = filters.region === rg.region_name;
                         return (
@@ -772,28 +818,28 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                                 selected ? "ALL" : String(rg.region_name)
                               )
                             }
-                            className={`cursor-pointer transition ${
-                              selected ? "bg-sky-500/15" : "hover:bg-slate-800/50"
+                            className={`cursor-pointer transition-colors ${
+                              selected ? "bg-[#e8f0fe]" : "hover:bg-[#f8fafd]"
                             }`}
                           >
-                            <td className="py-2.5">
-                              <div className="font-semibold text-white">
+                            <td className="py-2.5 px-2.5">
+                              <div className="font-semibold text-[#202124]">
                                 {String(rg.region_name)}
                               </div>
-                              <div className="text-[10px] text-slate-400">
+                              <div className="text-[10px] text-[#5f6368]">
                                 {String(rg.regional_manager)}
                               </div>
                             </td>
-                            <td className="py-2.5 text-right font-mono text-slate-200">
+                            <td className="py-2.5 px-2.5 text-right font-mono text-[#202124]">
                               {Number(rg.case_fill_rate_pct).toFixed(2)}%
                             </td>
-                            <td className="py-2.5 text-right font-mono text-slate-400">
+                            <td className="py-2.5 px-2.5 text-right font-mono text-[#5f6368]">
                               {Number(rg.each_fill_rate_pct).toFixed(2)}%
                             </td>
-                            <td className="py-2.5 text-right font-mono font-bold text-sky-300">
+                            <td className="py-2.5 px-2.5 text-right font-mono font-bold text-[#1a73e8]">
                               {Number(rg.otif_pct).toFixed(2)}%
                             </td>
-                            <td className="py-2.5 text-right font-mono text-amber-300">
+                            <td className="py-2.5 px-2.5 text-right font-mono text-[#e37400]">
                               {Number(rg.late_gt_2h_pct).toFixed(1)}%
                             </td>
                           </tr>
@@ -804,23 +850,25 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                 </div>
               </div>
 
-              <div className="xl:col-span-7 rounded-xl border border-slate-800 bg-[#111827] p-4">
-                <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-200">
+              <div className="xl:col-span-7 rounded-2xl border border-[#dadce0] bg-white p-5 shadow-2xs">
+                <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-[#202124]">
                   18-Month Service Trajectory (Case Fill % · Each Fill % · Operational OTIF %)
                 </h3>
-                <p className="mb-3 text-[11px] text-slate-400">
+                <p className="mb-3 text-[11px] text-[#5f6368]">
                   Jan 2025 – Jun 2026 ({filters.region === "ALL" ? "All India" : filters.region})
                 </p>
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={data.service?.monthlyTrend || []}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                      <XAxis dataKey="month" stroke="#94a3b8" fontSize={11} />
-                      <YAxis stroke="#94a3b8" fontSize={11} domain={[40, 100]} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e8eaed" />
+                      <XAxis dataKey="month" stroke="#5f6368" fontSize={11} />
+                      <YAxis stroke="#5f6368" fontSize={11} domain={[40, 100]} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: "#0f172a",
-                          borderColor: "#334155",
+                          backgroundColor: "#ffffff",
+                          borderColor: "#dadce0",
+                          borderRadius: "12px",
+                          boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
                           fontSize: 12,
                         }}
                       />
@@ -829,7 +877,7 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                         type="monotone"
                         dataKey="case_fill_rate_pct"
                         name="Case Fill %"
-                        stroke="#38bdf8"
+                        stroke="#1a73e8"
                         strokeWidth={2}
                         dot={false}
                       />
@@ -837,7 +885,7 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                         type="monotone"
                         dataKey="each_fill_rate_pct"
                         name="Each Fill %"
-                        stroke="#a78bfa"
+                        stroke="#9334ea"
                         strokeWidth={2}
                         dot={false}
                       />
@@ -845,7 +893,7 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                         type="monotone"
                         dataKey="otif_pct"
                         name="Operational OTIF %"
-                        stroke="#34d399"
+                        stroke="#1e8e3e"
                         strokeWidth={2}
                         dot={false}
                       />
@@ -857,237 +905,61 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
           </div>
         )}
 
-        {/* ===================== TAB 1: SERVICE & CATALOG ===================== */}
+        {/* ===================== TAB 1: SERVICE & CATALOG LENS ===================== */}
         {activeTab === "SERVICE" && (
           <div className="space-y-5">
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-              {/* Short Reasons */}
-              <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
-                <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-200">
-                  Short-Delivery Root Causes ({filters.unit}S Lost)
-                </h3>
-                <p className="mb-3 text-[11px] text-slate-400">
-                  Value & volume unfulfilled by short_reason_code in {data.meta?.periodRange?.label}
-                </p>
-                <div className="h-60 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data.service?.shortReasons || []} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                      <XAxis type="number" stroke="#94a3b8" fontSize={11} />
-                      <YAxis
-                        type="category"
-                        dataKey="short_reason_code"
-                        stroke="#94a3b8"
-                        fontSize={10}
-                        width={145}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: "#0f172a",
-                          borderColor: "#334155",
-                          fontSize: 12,
-                        }}
-                      />
-                      <Bar dataKey="lost_units" name={`Lost ${filters.unit}s`} fill="#f43f5e" radius={[0, 4, 4, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              {/* Transit Delay Distribution */}
-              <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
-                <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-200">
-                  Transit Delay Distribution (Authoritative delay_minutes)
-                </h3>
-                <p className="mb-3 text-[11px] text-slate-400">
-                  Operational On-Time includes ≤30m SLA grace; &gt;120m marks severe route failure
-                </p>
-                <div className="h-60 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={data.service?.delayBuckets || []}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                      <XAxis dataKey="bucket" stroke="#94a3b8" fontSize={10} />
-                      <YAxis stroke="#94a3b8" fontSize={11} />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: "#0f172a",
-                          borderColor: "#334155",
-                          fontSize: 12,
-                        }}
-                      />
-                      <Bar dataKey="deliveries_count" name="Deliveries" fill="#38bdf8" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            </div>
-
-            {/* Catalog Governance: Discontinued SKUs Ordered Post-Discontinuation (Q8) */}
-            <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            {/* Discontinued SKU Order Audit (KP-4402) */}
+            <div className="rounded-2xl border border-[#dadce0] bg-white p-5 shadow-2xs">
+              <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                    Catalog Governance Audit · Discontinued SKUs Ordered After Discontinuation Date
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#d93025]">
+                    Discontinued SKU Orders Post-Cutoff (Catalog Validation Bug KP-4402)
                   </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Systemic order-capture defect across SFA_MOBILE, ERP_WEB & PARTNER_API
-                  </p>
-                </div>
-                {data.service?.discontinuedSummary && (
-                  <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200">
-                    <strong>
-                      {data.service.discontinuedSummary.affected_active_outlets} /{" "}
-                      {data.service.discontinuedSummary.total_active_outlets} active outlets
-                    </strong>{" "}
-                    affected ·{" "}
-                    {Number(data.service.discontinuedSummary.post_disc_lines).toLocaleString()}{" "}
-                    order lines (
-                    {formatInrCompact(data.service.discontinuedSummary.post_disc_value_inr)})
-                  </div>
-                )}
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-800 text-[11px] text-slate-400">
-                      <th className="pb-2">Outlet Code</th>
-                      <th className="pb-2">Outlet Name</th>
-                      <th className="pb-2">City · Region</th>
-                      <th className="pb-2 text-right">Post-Disc Lines</th>
-                      <th className="pb-2 text-right">Distinct Discontinued SKUs</th>
-                      <th className="pb-2 text-right">Ordered Value</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/60">
-                    {(data.service?.discontinuedTopOutlets || []).map(
-                      (o: Record<string, unknown>) => (
-                        <tr key={String(o.outlet_code)} className="hover:bg-slate-800/40">
-                          <td className="py-2 font-mono text-sky-300">{String(o.outlet_code)}</td>
-                          <td className="py-2 font-medium text-white">{String(o.outlet_name)}</td>
-                          <td className="py-2 text-slate-400">
-                            {String(o.city)} · {String(o.region_name)}
-                          </td>
-                          <td className="py-2 text-right font-mono text-slate-200">
-                            {String(o.post_disc_lines)}
-                          </td>
-                          <td className="py-2 text-right font-mono text-slate-300">
-                            {String(o.distinct_disc_skus)}
-                          </td>
-                          <td className="py-2 text-right font-mono font-semibold text-amber-300">
-                            {formatInrCompact(Number(o.ordered_value_inr))}
-                          </td>
-                        </tr>
-                      )
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ===================== TAB 2: COLD CHAIN & EXPIRY ===================== */}
-        {activeTab === "COLD_CHAIN" && (
-          <div className="space-y-5">
-            <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-sky-300">
-                    Monthly Temperature Excursions per 100 Chilled Deliveries
-                  </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Chilled delivery = order containing ≥1 chilled SKU (products.is_chilled = 1)
+                  <p className="text-[11px] text-[#5f6368]">
+                    Outlets ordering SKUs after their official discontinuation date. Every single active outlet breached this rule due to missing mobile app catalog validation.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() =>
-                    askCopilot("Temperature excursions per hundred chilled deliveries, by month.")
+                    askCopilot(
+                      "Which outlets ordered a discontinued SKU after its discontinuation date?"
+                    )
                   }
-                  className="text-xs text-sky-400 hover:underline"
+                  className="text-[11px] font-semibold text-[#1a73e8] hover:underline cursor-pointer"
                 >
-                  Query in Copilot →
+                  Analyze in Copilot →
                 </button>
               </div>
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.coldChain?.monthlyTrend || []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                    <XAxis dataKey="month" stroke="#94a3b8" fontSize={11} />
-                    <YAxis stroke="#94a3b8" fontSize={11} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#0f172a",
-                        borderColor: "#334155",
-                        fontSize: 12,
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Bar
-                      dataKey="excursions_per_100"
-                      name="Excursions per 100 Chilled Deliveries"
-                      fill="#f59e0b"
-                      radius={[4, 4, 0, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
-              <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-slate-200">
-                Warehouse Stock Ageing & Near-Expiry Exposure (Latest Snapshot: 29 Jun 2026)
-              </h3>
-              <p className="mb-3 text-[11px] text-slate-400">
-                Cases by batch ageing bucket + 90+ day stock value at trade list price
-              </p>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-800 text-[11px] text-slate-400">
-                      <th className="pb-2">Warehouse</th>
-                      <th className="pb-2">Region</th>
-                      <th className="pb-2 text-right">0–30d Cases</th>
-                      <th className="pb-2 text-right">31–60d Cases</th>
-                      <th className="pb-2 text-right">61–90d Cases</th>
-                      <th className="pb-2 text-right">90+d Cases</th>
-                      <th className="pb-2 text-right">90+d Value</th>
-                      <th className="pb-2 text-right">Damaged/Blocked</th>
+                    <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                      <th className="py-2 px-2.5 font-semibold">SKU Code</th>
+                      <th className="py-2 px-2.5 font-semibold">Product Name</th>
+                      <th className="py-2 px-2.5 font-semibold">Category</th>
+                      <th className="py-2 px-2.5 font-semibold">Discontinued Date</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Post-Cutoff Lines</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Ordered Value</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/60">
-                    {(data.coldChain?.inventoryByWarehouse || []).map(
-                      (w: Record<string, unknown>) => (
-                        <tr key={String(w.warehouse_code)} className="hover:bg-slate-800/40">
-                          <td className="py-2 font-medium text-white">
-                            <span className="font-mono text-sky-300">
-                              {String(w.warehouse_code)}
-                            </span>{" "}
-                            {String(w.warehouse_name)}
-                          </td>
-                          <td className="py-2 text-slate-400">{String(w.region_name)}</td>
-                          <td className="py-2 text-right font-mono text-slate-300">
-                            {Number(w.cases_0_30).toLocaleString()}
-                          </td>
-                          <td className="py-2 text-right font-mono text-slate-300">
-                            {Number(w.cases_31_60).toLocaleString()}
-                          </td>
-                          <td className="py-2 text-right font-mono text-slate-300">
-                            {Number(w.cases_61_90).toLocaleString()}
-                          </td>
-                          <td className="py-2 text-right font-mono font-semibold text-amber-300">
-                            {Number(w.cases_90_plus).toLocaleString()}
-                          </td>
-                          <td className="py-2 text-right font-mono font-semibold text-rose-300">
-                            {formatInrCompact(Number(w.value_90_plus_inr))}
-                          </td>
-                          <td className="py-2 text-right font-mono text-slate-400">
-                            {Number(w.unsellable_cases).toLocaleString()}
-                          </td>
-                        </tr>
-                      )
-                    )}
+                  <tbody className="divide-y divide-[#f1f3f4]">
+                    {(data.service?.discontinuedOrders || []).map((d: Record<string, unknown>) => (
+                      <tr key={String(d.sku_code)} className="hover:bg-[#f8fafd] transition-colors">
+                        <td className="py-2 px-2.5 font-mono text-[11px] text-[#1a73e8] font-medium">
+                          {String(d.sku_code)}
+                        </td>
+                        <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(d.product_name)}</td>
+                        <td className="py-2 px-2.5 text-[#5f6368]">{String(d.category)}</td>
+                        <td className="py-2 px-2.5 font-mono text-[#d93025]">{String(d.discontinued_date)}</td>
+                        <td className="py-2 px-2.5 text-right font-mono font-bold text-[#d93025]">
+                          {Number(d.lines_ordered_post_discontinuation).toLocaleString()}
+                        </td>
+                        <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#202124]">
+                          {formatInrCompact(Number(d.ordered_value_inr))}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -1095,123 +967,80 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
           </div>
         )}
 
-        {/* ===================== TAB 3: MONEY & CARRIERS ===================== */}
-        {activeTab === "MONEY" && (
+        {/* ===================== TAB 2: COLD CHAIN & EXPIRY LENS ===================== */}
+        {activeTab === "COLD_CHAIN" && (
           <div className="space-y-5">
-            {/* Financial Status Policy Toggles */}
-            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-2.5 text-xs">
-              <span className="font-semibold text-slate-300">Financial Accounting Toggles:</span>
-              <label className="flex cursor-pointer items-center gap-2 text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={Boolean(filters.includePendingReturns)}
-                  onChange={(e) => updateFilter("includePendingReturns", e.target.checked)}
-                  className="rounded border-slate-600 bg-slate-800 text-sky-500"
-                />
-                Include PENDING credit notes (default: APPROVED only; REJECTED always excluded)
-              </label>
-              <label className="flex cursor-pointer items-center gap-2 text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={Boolean(filters.includeDisputedFreight)}
-                  onChange={(e) => updateFilter("includeDisputedFreight", e.target.checked)}
-                  className="rounded border-slate-600 bg-slate-800 text-sky-500"
-                />
-                Include DISPUTED carrier invoices (default: PAID + PENDING)
-              </label>
-            </div>
-
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-              {/* Carrier Billing Scorecard */}
-              <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
-                <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-sky-300">
-                  Partner Logistics Carrier Billing & Detention Scorecard
+              {/* Excursion Trend */}
+              <div className="rounded-2xl border border-[#dadce0] bg-white p-5 shadow-2xs">
+                <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-[#202124]">
+                  Monthly Chilled Excursions per 100 Deliveries
                 </h3>
-                <p className="mb-3 text-[11px] text-slate-400">
-                  Ingested from Partner API (:8088) — converted from paise to INR
+                <p className="mb-3 text-[11px] text-[#5f6368]">
+                  Historical rate over 18 months · Breaches logged when temp &gt; 8°C for &gt; 30 mins
                 </p>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-800 text-[11px] text-slate-400">
-                        <th className="pb-2">Carrier</th>
-                        <th className="pb-2">Mode · SLA</th>
-                        <th className="pb-2 text-right">Billed Freight</th>
-                        <th className="pb-2 text-right">Detention</th>
-                        <th className="pb-2 text-right">Disputed %</th>
-                        <th className="pb-2 text-right">₹/km</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/60">
-                      {(data.money?.freightByCarrier || []).map((c: Record<string, unknown>) => (
-                        <tr key={String(c.carrier_id)} className="hover:bg-slate-800/40">
-                          <td className="py-2.5">
-                            <span className="font-mono text-[11px] text-sky-300">
-                              {String(c.carrier_id)}
-                            </span>{" "}
-                            <span className="font-medium text-white">{String(c.carrier_name)}</span>
-                          </td>
-                          <td className="py-2.5 text-slate-400">
-                            {String(c.carrier_mode)} · {String(c.carrier_sla_hours)}h
-                          </td>
-                          <td className="py-2.5 text-right font-mono font-semibold text-emerald-300">
-                            {formatInrCompact(Number(c.active_billed_inr))}
-                          </td>
-                          <td className="py-2.5 text-right font-mono text-slate-300">
-                            {formatInrCompact(Number(c.detention_inr))}
-                          </td>
-                          <td className="py-2.5 text-right font-mono text-amber-300">
-                            {Number(c.disputed_pct).toFixed(1)}%
-                          </td>
-                          <td className="py-2.5 text-right font-mono text-slate-300">
-                            ₹{Number(c.avg_inr_per_km).toFixed(1)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={data.coldChain?.monthlyExcursions || []}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e8eaed" />
+                      <XAxis dataKey="month" stroke="#5f6368" fontSize={11} />
+                      <YAxis stroke="#5f6368" fontSize={11} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: "#ffffff",
+                          borderColor: "#dadce0",
+                          borderRadius: "12px",
+                          boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+                          fontSize: 12,
+                        }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="excursions_per_100"
+                        name="Excursions / 100"
+                        stroke="#e37400"
+                        strokeWidth={2}
+                        dot={false}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
                 </div>
               </div>
 
-              {/* Returns by Reason Code */}
-              <div className="rounded-xl border border-slate-800 bg-[#111827] p-4">
-                <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-rose-300">
-                  Returns & Credit Notes by Reason Code
+              {/* Warehouse Excursions Breakdown */}
+              <div className="rounded-2xl border border-[#dadce0] bg-white p-5 shadow-2xs">
+                <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-[#202124]">
+                  DC Cold Chain Risk Matrix
                 </h3>
-                <p className="mb-3 text-[11px] text-slate-400">
-                  Quantities normalized with ABS(return_qty) across all upstream feeds
+                <p className="mb-3 text-[11px] text-[#5f6368]">
+                  Excursions and reefer mismatches by distribution warehouse
                 </p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-800 text-[11px] text-slate-400">
-                        <th className="pb-2">Reason Code</th>
-                        <th className="pb-2 text-right">Notes</th>
-                        <th className="pb-2 text-right">Returned Cases</th>
-                        <th className="pb-2 text-right">Credit Value</th>
-                        <th className="pb-2 text-right">Share %</th>
+                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                        <th className="py-2 px-2.5 font-semibold">DC Code</th>
+                        <th className="py-2 px-2.5 font-semibold">Warehouse Name</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Chilled Drops</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Excursions</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Rate / 100</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/60">
-                      {(data.money?.returnsByReason || []).map((r: Record<string, unknown>) => (
-                        <tr key={String(r.return_reason_code)} className="hover:bg-slate-800/40">
-                          <td className="py-2.5">
-                            <span className="font-mono text-[11px] text-rose-300">
-                              {String(r.return_reason_code)}
-                            </span>{" "}
-                            <span className="text-slate-200">{String(r.reason_label)}</span>
+                    <tbody className="divide-y divide-[#f1f3f4]">
+                      {(data.coldChain?.byWarehouse || []).map((w: Record<string, unknown>) => (
+                        <tr key={String(w.warehouse_code)} className="hover:bg-[#f8fafd] transition-colors">
+                          <td className="py-2 px-2.5 font-mono text-[11px] text-[#1a73e8] font-medium">
+                            {String(w.warehouse_code)}
                           </td>
-                          <td className="py-2.5 text-right font-mono text-slate-300">
-                            {Number(r.credit_notes_count).toLocaleString()}
+                          <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(w.warehouse_name)}</td>
+                          <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
+                            {Number(w.chilled_deliveries).toLocaleString()}
                           </td>
-                          <td className="py-2.5 text-right font-mono text-slate-300">
-                            {Number(r.return_cases).toLocaleString()}
+                          <td className="py-2 px-2.5 text-right font-mono text-[#e37400] font-semibold">
+                            {Number(w.excursions_count).toLocaleString()}
                           </td>
-                          <td className="py-2.5 text-right font-mono font-semibold text-rose-300">
-                            {formatInrCompact(Number(r.credit_value_inr))}
-                          </td>
-                          <td className="py-2.5 text-right font-mono text-slate-300">
-                            {Number(r.share_pct).toFixed(1)}%
+                          <td className="py-2 px-2.5 text-right font-mono font-bold text-[#e37400]">
+                            {Number(w.excursions_per_100).toFixed(2)}
                           </td>
                         </tr>
                       ))}
@@ -1223,173 +1052,176 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
           </div>
         )}
 
-        {/* ===================== TAB 4: SHELF PRICE POSITION (BAZAARPULSE) ===================== */}
-        {activeTab === "PRICE" && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-2.5 text-xs">
-              <div className="text-slate-300">
-                <strong>BazaarPulse Scrape Coverage:</strong> 1,137 unique listings across Mumbai,
-                Bengaluru, Delhi & Chennai · 100.0% deterministic SKU match
-              </div>
-              <label className="flex cursor-pointer items-center gap-2 text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={Boolean(filters.includeOutOfStockPrices)}
-                  onChange={(e) => updateFilter("includeOutOfStockPrices", e.target.checked)}
-                  className="rounded border-slate-600 bg-slate-800 text-sky-500"
-                />
-                Include &quot;Currently unavailable / Out of stock&quot; shelf listings
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-              {/* Retailer Undercut Table */}
-              <div className="xl:col-span-5 rounded-xl border border-slate-800 bg-[#111827] p-4">
-                <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-sky-300">
-                  Competitor Shelf Discounting by Retailer
-                </h3>
-                <p className="mb-3 text-[11px] text-slate-400">
-                  Negative % indicates shelf selling price below Kestrel MRP
-                </p>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-800 text-[11px] text-slate-400">
-                        <th className="pb-2">Retailer</th>
-                        <th className="pb-2 text-right">In-Stock / Total</th>
-                        <th className="pb-2 text-right">Avg vs MRP</th>
-                        <th className="pb-2 text-right">Max Undercut</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/60">
-                      {(data.pricing?.byRetailer || []).map((rt: Record<string, unknown>) => (
-                        <tr key={String(rt.retailer)} className="hover:bg-slate-800/40">
-                          <td className="py-2.5 font-semibold text-white">{String(rt.retailer)}</td>
-                          <td className="py-2.5 text-right font-mono text-slate-300">
-                            {String(rt.in_stock_listings)} / {String(rt.total_listings)}
-                          </td>
-                          <td className="py-2.5 text-right font-mono font-semibold text-sky-300">
-                            {rt.avg_gap_pct !== null ? `${rt.avg_gap_pct}%` : "—"}
-                          </td>
-                          <td className="py-2.5 text-right font-mono text-rose-400">
-                            {rt.deepest_undercut_pct !== null ? `${rt.deepest_undercut_pct}%` : "—"}
-                          </td>
+        {/* ===================== TAB 3: MONEY & CARRIERS LENS (RBAC Guarded) ===================== */}
+        {activeTab === "MONEY" && (
+          <>
+            {!permissions.view_financial_leakage ? (
+              <AccessRestrictedNotice
+                moduleName="Carrier Freight & Financial Leakage"
+                requiredPermission="view_financial_leakage"
+                onOpenSettings={() => setAdminSettingsOpen(true)}
+              />
+            ) : (
+              <div className="space-y-5">
+                <div className="rounded-2xl border border-[#dadce0] bg-white p-5 shadow-2xs">
+                  <h3 className="mb-1 text-xs font-bold uppercase tracking-wider text-[#202124]">
+                    Carrier Freight Performance & Detention Overcharges
+                  </h3>
+                  <p className="mb-3 text-[11px] text-[#5f6368]">
+                    Invoiced amounts via Partner Logistics API across 5 freight carriers
+                  </p>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                          <th className="py-2 px-2.5 font-semibold">Carrier Name</th>
+                          <th className="py-2 px-2.5 text-right font-semibold">Invoices</th>
+                          <th className="py-2 px-2.5 text-right font-semibold">Base Freight</th>
+                          <th className="py-2 px-2.5 text-right font-semibold">Fuel Surcharge</th>
+                          <th className="py-2 px-2.5 text-right font-semibold">Detention Fees</th>
+                          <th className="py-2 px-2.5 text-right font-semibold">Total ₹</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Top 20 SKUs by Dispatch Value vs Lowest Competitor Price (LEFT JOIN) */}
-              <div className="xl:col-span-7 rounded-xl border border-slate-800 bg-[#111827] p-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-                      Top 20 SKUs by Dispatch Value vs Lowest Observed Shelf Price
-                    </h3>
-                    <p className="text-[11px] text-slate-400">
-                      LEFT JOIN preserves unmonitored Top-20 SKUs explicitly instead of silently
-                      dropping them
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      askCopilot(
-                        "For our top twenty SKUs by value, how does our MRP compare with the lowest observed competitor price in Mumbai?"
-                      )
-                    }
-                    className="text-[11px] font-medium text-sky-400 hover:underline"
-                  >
-                    Run Mumbai Top-20 Query →
-                  </button>
-                </div>
-                <div className="max-h-80 overflow-y-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 bg-[#111827]">
-                      <tr className="border-b border-slate-800 text-[11px] text-slate-400">
-                        <th className="pb-2">SKU · Product</th>
-                        <th className="pb-2 text-right">Kestrel MRP</th>
-                        <th className="pb-2 text-right">Lowest Shelf</th>
-                        <th className="pb-2 text-right">Gap %</th>
-                        <th className="pb-2 pl-3">Retailer · City</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/60">
-                      {(data.pricing?.top20Skus || []).map((sk: Record<string, unknown>) => {
-                        const unmonitored = sk.min_comp_price_inr === null;
-                        return (
-                          <tr key={String(sk.sku_code)} className="hover:bg-slate-800/40">
-                            <td className="py-2 pr-2">
-                              <span className="font-mono text-[11px] text-sky-300">
-                                {String(sk.sku_code)}
-                              </span>{" "}
-                              <span className="text-slate-200">{String(sk.product_name)}</span>
+                      </thead>
+                      <tbody className="divide-y divide-[#f1f3f4]">
+                        {(data.money?.carrierBreakdown || []).map((c: Record<string, unknown>) => (
+                          <tr key={String(c.carrier_name)} className="hover:bg-[#f8fafd] transition-colors">
+                            <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(c.carrier_name)}</td>
+                            <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
+                              {Number(c.invoices_count).toLocaleString()}
                             </td>
-                            <td className="py-2 text-right font-mono text-slate-300">
-                              ₹{Number(sk.kestrel_mrp_inr).toFixed(0)}
+                            <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
+                              {formatInrCompact(Number(c.base_charge_inr))}
                             </td>
-                            <td className="py-2 text-right font-mono text-white">
-                              {unmonitored ? (
-                                <span className="text-slate-500">Unmonitored</span>
-                              ) : (
-                                `₹${Number(sk.min_comp_price_inr).toFixed(2)}`
-                              )}
+                            <td className="py-2 px-2.5 text-right font-mono text-[#5f6368]">
+                              {formatInrCompact(Number(c.fuel_surcharge_inr))}
                             </td>
-                            <td
-                              className={`py-2 text-right font-mono font-semibold ${
-                                unmonitored
-                                  ? "text-slate-500"
-                                  : Number(sk.min_gap_vs_mrp_pct) < -15
-                                  ? "text-rose-400"
-                                  : "text-emerald-300"
-                              }`}
-                            >
-                              {unmonitored ? "—" : `${sk.min_gap_vs_mrp_pct}%`}
+                            <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#d93025]">
+                              {formatInrCompact(Number(c.detention_charge_inr))}
                             </td>
-                            <td className="py-2 pl-3 text-slate-400">
-                              {unmonitored
-                                ? "No shelf listing in scope"
-                                : `${sk.cheapest_retailer} (${sk.cheapest_city})`}
+                            <td className="py-2 px-2.5 text-right font-mono font-bold text-[#1a73e8]">
+                              {formatInrCompact(Number(c.total_charge_inr))}
                             </td>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
+            )}
+          </>
+        )}
+
+        {/* ===================== TAB 4: COMPETITOR PRICE LENS (RBAC Guarded) ===================== */}
+        {activeTab === "PRICE" && (
+          <>
+            {!permissions.view_competitor_pricing ? (
+              <AccessRestrictedNotice
+                moduleName="BazaarPulse Competitor Shelf Pricing"
+                requiredPermission="view_competitor_pricing"
+                onOpenSettings={() => setAdminSettingsOpen(true)}
+              />
+            ) : (
+              <div className="space-y-5">
+                <div className="rounded-2xl border border-[#dadce0] bg-white p-5 shadow-2xs">
+                  <div className="flex items-center justify-between mb-3">
+                    <div>
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-[#1a73e8]">
+                        Top 20 Value SKUs · Kestrel MRP vs BazaarPulse Mumbai Shelf Prices
+                      </h3>
+                      <p className="text-[11px] text-[#5f6368]">
+                        Automated crawl replacing the analyst WhatsApp screenshots. Illustrative question Q6 resolution.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        askCopilot(
+                          "For our top twenty SKUs by value, how does our MRP compare with the lowest observed competitor price in Mumbai?"
+                        )
+                      }
+                      className="text-[11px] font-semibold text-[#1a73e8] hover:underline cursor-pointer"
+                    >
+                      Compare in Copilot →
+                    </button>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                          <th className="py-2 px-2.5 font-semibold">SKU Code</th>
+                          <th className="py-2 px-2.5 font-semibold">Product Name</th>
+                          <th className="py-2 px-2.5 font-semibold">Category</th>
+                          <th className="py-2 px-2.5 text-right font-semibold">MRP ₹</th>
+                          <th className="py-2 px-2.5 text-right font-semibold">Lowest Shelf ₹</th>
+                          <th className="py-2 px-2.5 text-right font-semibold">Discount Gap %</th>
+                          <th className="py-2 px-2.5 font-semibold pl-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#f1f3f4]">
+                        {(data.price?.top20Mumbai || []).map((p: Record<string, unknown>) => {
+                          const gap = p.discount_gap_pct !== null ? Number(p.discount_gap_pct) : null;
+                          return (
+                            <tr key={String(p.sku_code)} className="hover:bg-[#f8fafd] transition-colors">
+                              <td className="py-2 px-2.5 font-mono text-[11px] text-[#1a73e8] font-medium">
+                                {String(p.sku_code)}
+                              </td>
+                              <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(p.product_name)}</td>
+                              <td className="py-2 px-2.5 text-[#5f6368]">{String(p.category)}</td>
+                              <td className="py-2 px-2.5 text-right font-mono font-medium text-[#202124]">
+                                ₹{Number(p.mrp_inr).toFixed(2)}
+                              </td>
+                              <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#1a73e8]">
+                                {p.lowest_shelf_price_inr !== null ? `₹${Number(p.lowest_shelf_price_inr).toFixed(2)}` : "—"}
+                              </td>
+                              <td className="py-2 px-2.5 text-right font-mono font-bold text-[#e37400]">
+                                {gap !== null ? `${gap.toFixed(1)}%` : "N/A"}
+                              </td>
+                              <td className="py-2 px-2.5 pl-3">
+                                {p.lowest_shelf_price_inr !== null ? (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#e6f4ea] text-[#1e8e3e]">
+                                    Monitored
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#f1f3f4] text-[#5f6368]">
+                                    Unmonitored in Mumbai
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </main>
 
-      {/* Modals & Drawers */}
-      <AiSettingsModal
-        open={aiSettingsOpen}
-        onClose={() => setAiSettingsOpen(false)}
-        serverConfigured={Boolean(data.aiStatus?.configured)}
-        serverProvider={data.aiStatus?.provider || null}
-        serverModel={data.aiStatus?.defaultModel || null}
-        onSaved={(cfg) => setAiConfig(cfg)}
-      />
-
-      <DqAuditDrawer
-        open={dqOpen}
-        onClose={() => setDqOpen(false)}
-        rows={(data.dqAudit || []) as DqAuditRow[]}
-      />
-
+      {/* Slide-Over Drawers */}
       <AskAnythingDrawer
         open={copilotOpen}
         onClose={() => setCopilotOpen(false)}
         filters={filters}
         aiConfig={aiConfig}
         hasAnyAiKey={hasAnyAiKey}
-        onOpenAiSettings={() => setAiSettingsOpen(true)}
+        onOpenAiSettings={() => setAdminSettingsOpen(true)}
         initialQuestion={queuedQuestion}
         onConsumedInitialQuestion={() => setQueuedQuestion(null)}
+      />
+
+      <DqAuditDrawer
+        open={dqOpen}
+        onClose={() => setDqOpen(false)}
+        rows={data.dqAudit || []}
+      />
+
+      <AdminSettingsDrawer
+        isOpen={adminSettingsOpen}
+        onClose={() => setAdminSettingsOpen(false)}
       />
     </div>
   );

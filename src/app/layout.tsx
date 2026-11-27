@@ -1,10 +1,24 @@
 import type { Metadata } from "next";
+import { Plus_Jakarta_Sans, Roboto_Mono } from "next/font/google";
+import { AuthProvider } from "@/lib/auth/context";
 import "./globals.css";
 
+const sans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const mono = Roboto_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Kestrel Provisions · Supply Chain Control Tower",
+  title: "Kestrel Control Tower · Supply Chain Intelligence",
   description:
-    "Executive Supply Chain Control Tower — Service, Cold Chain, Financial Leakage, BazaarPulse Price Position & Agentic Ask-Anything",
+    "Google Workspace-inspired Executive Control Tower — Service, Cold Chain, Financial Leakage, BazaarPulse Price Position & AI Assistant",
 };
 
 export default function RootLayout({
@@ -13,9 +27,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#0b101b] text-slate-100 selection:bg-sky-500/30">
-        {children}
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+      <body className="min-h-screen bg-[#f8fafd] text-[#202124] font-sans antialiased selection:bg-[#e8f0fe] selection:text-[#1a73e8]">
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );
