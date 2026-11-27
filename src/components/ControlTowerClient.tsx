@@ -45,6 +45,7 @@ import { GoogleAccountMenu } from "./GoogleAccountMenu";
 import { AdminSettingsDrawer } from "./AdminSettingsDrawer";
 import { AccessRestrictedNotice } from "./AccessRestrictedNotice";
 import { NavigationDrawer } from "./NavigationDrawer";
+import { PaginatedTable } from "./PaginatedTable";
 import { DqAuditDrawer, type DqAuditRow } from "./DqAuditDrawer";
 import { AskAnythingDrawer } from "./AskAnythingDrawer";
 import { MarkdownLite } from "./MarkdownLite";
@@ -542,45 +543,44 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                     Investigate in Copilot →
                   </button>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
-                        <th className="py-2 px-2.5 font-semibold">Outlet</th>
-                        <th className="py-2 px-2.5 font-semibold">City · Ch</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Orders</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Fill %</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Short Value</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#f1f3f4]">
-                      {(wp.outlets || []).map((o: Record<string, unknown>) => (
-                        <tr key={String(o.outlet_code)} className="hover:bg-[#f8fafd] transition-colors">
-                          <td className="py-2 px-2.5">
-                            <span className="font-mono text-[11px] text-[#1a73e8] font-medium">
-                              {String(o.outlet_code)}
-                            </span>{" "}
-                            <span className="font-semibold text-[#202124]">
-                              {String(o.outlet_name)}
-                            </span>
-                          </td>
-                          <td className="py-2 px-2.5 text-[#5f6368]">
-                            {String(o.city)} · {String(o.channel)}
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
-                            {String(o.orders_count)}
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono font-bold text-[#d93025]">
-                            {Number(o.fill_rate_pct).toFixed(2)}%
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
-                            {formatInrCompact(Number(o.short_value_inr))}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <PaginatedTable<Record<string, unknown>>
+                  items={(wp.outlets || []) as Record<string, unknown>[]}
+                  pageSize={5}
+                  header={
+                    <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                      <th className="py-2 px-2.5 font-semibold">Outlet</th>
+                      <th className="py-2 px-2.5 font-semibold">City · Ch</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Orders</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Fill %</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Short Value</th>
+                    </tr>
+                  }
+                  keyExtractor={(o, idx) => String(o.outlet_code || idx)}
+                  renderRow={(o) => (
+                    <tr className="hover:bg-[#f8fafd] transition-colors">
+                      <td className="py-2 px-2.5">
+                        <span className="font-mono text-[11px] text-[#1a73e8] font-medium">
+                          {String(o.outlet_code)}
+                        </span>{" "}
+                        <span className="font-semibold text-[#202124]">
+                          {String(o.outlet_name)}
+                        </span>
+                      </td>
+                      <td className="py-2 px-2.5 text-[#5f6368]">
+                        {String(o.city)} · {String(o.channel)}
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
+                        {String(o.orders_count)}
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono font-bold text-[#d93025]">
+                        {Number(o.fill_rate_pct).toFixed(2)}%
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
+                        {formatInrCompact(Number(o.short_value_inr))}
+                      </td>
+                    </tr>
+                  )}
+                />
               </div>
 
               {/* Panel 2: Worst Routes (>2h Late) + Systemic Breach Banner */}
@@ -620,43 +620,42 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                   </div>
                 )}
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
-                        <th className="py-2 px-2.5 font-semibold">Route</th>
-                        <th className="py-2 px-2.5 font-semibold">DC · Region</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Dispatches</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">&gt;2h Late %</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">OTIF %</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#f1f3f4]">
-                      {(wp.routes || []).map((rt: Record<string, unknown>) => (
-                        <tr key={String(rt.route_code)} className="hover:bg-[#f8fafd] transition-colors">
-                          <td className="py-2 px-2.5">
-                            <span className="font-mono text-[11px] text-[#e37400] font-medium">
-                              {String(rt.route_code)}
-                            </span>{" "}
-                            <span className="text-[#202124] font-medium">{String(rt.route_name)}</span>
-                          </td>
-                          <td className="py-2 px-2.5 text-[#5f6368]">
-                            {String(rt.warehouse_code)} · {String(rt.region_name)}
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
-                            {String(rt.deliveries_count)}
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono font-bold text-[#e37400]">
-                            {Number(rt.late_gt_2h_pct).toFixed(1)}%
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
-                            {Number(rt.otif_pct).toFixed(1)}%
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <PaginatedTable<Record<string, unknown>>
+                  items={(wp.routes || []) as Record<string, unknown>[]}
+                  pageSize={5}
+                  header={
+                    <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                      <th className="py-2 px-2.5 font-semibold">Route</th>
+                      <th className="py-2 px-2.5 font-semibold">DC · Region</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Dispatches</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">&gt;2h Late %</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">OTIF %</th>
+                    </tr>
+                  }
+                  keyExtractor={(rt, idx) => String(rt.route_code || idx)}
+                  renderRow={(rt) => (
+                    <tr className="hover:bg-[#f8fafd] transition-colors">
+                      <td className="py-2 px-2.5">
+                        <span className="font-mono text-[11px] text-[#e37400] font-medium">
+                          {String(rt.route_code)}
+                        </span>{" "}
+                        <span className="text-[#202124] font-medium">{String(rt.route_name)}</span>
+                      </td>
+                      <td className="py-2 px-2.5 text-[#5f6368]">
+                        {String(rt.warehouse_code)} · {String(rt.region_name)}
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
+                        {String(rt.deliveries_count)}
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono font-bold text-[#e37400]">
+                        {Number(rt.late_gt_2h_pct).toFixed(1)}%
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
+                        {Number(rt.otif_pct).toFixed(1)}%
+                      </td>
+                    </tr>
+                  )}
+                />
               </div>
 
               {/* Panel 3: Distribution Centres Scorecard */}
@@ -671,49 +670,48 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                     </p>
                   </div>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
-                        <th className="py-2 px-2.5 font-semibold">Warehouse</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Case Fill</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Each Fill</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">OTIF %</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Exc/100</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Freight/Case</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#f1f3f4]">
-                      {(wp.warehouses || []).map((w: Record<string, unknown>) => (
-                        <tr key={String(w.warehouse_code)} className="hover:bg-[#f8fafd] transition-colors">
-                          <td className="py-2 px-2.5">
-                            <span className="font-mono text-[11px] text-[#1a73e8] font-medium">
-                              {String(w.warehouse_code)}
-                            </span>{" "}
-                            <span className="font-semibold text-[#202124]">
-                              {String(w.warehouse_name)}
-                            </span>
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono text-[#202124]">
-                            {Number(w.case_fill_rate_pct).toFixed(2)}%
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono text-[#5f6368]">
-                            {Number(w.each_fill_rate_pct).toFixed(2)}%
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#1a73e8]">
-                            {Number(w.otif_pct).toFixed(2)}%
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono text-[#e37400]">
-                            {Number(w.excursions_per_100_chilled || 0).toFixed(2)}
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#1e8e3e]">
-                            ₹{Number(w.freight_per_case_inr || 0).toFixed(2)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <PaginatedTable<Record<string, unknown>>
+                  items={(wp.warehouses || []) as Record<string, unknown>[]}
+                  pageSize={5}
+                  header={
+                    <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                      <th className="py-2 px-2.5 font-semibold">Warehouse</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Case Fill</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Each Fill</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">OTIF %</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Exc/100</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Freight/Case</th>
+                    </tr>
+                  }
+                  keyExtractor={(w, idx) => String(w.warehouse_code || idx)}
+                  renderRow={(w) => (
+                    <tr className="hover:bg-[#f8fafd] transition-colors">
+                      <td className="py-2 px-2.5">
+                        <span className="font-mono text-[11px] text-[#1a73e8] font-medium">
+                          {String(w.warehouse_code)}
+                        </span>{" "}
+                        <span className="font-semibold text-[#202124]">
+                          {String(w.warehouse_name)}
+                        </span>
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono text-[#202124]">
+                        {Number(w.case_fill_rate_pct).toFixed(2)}%
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono text-[#5f6368]">
+                        {Number(w.each_fill_rate_pct).toFixed(2)}%
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#1a73e8]">
+                        {Number(w.otif_pct).toFixed(2)}%
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono text-[#e37400]">
+                        {Number(w.excursions_per_100_chilled || 0).toFixed(2)}
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#1e8e3e]">
+                        ₹{Number(w.freight_per_case_inr || 0).toFixed(2)}
+                      </td>
+                    </tr>
+                  )}
+                />
               </div>
 
               {/* Panel 4: Category Financial Leakage */}
@@ -739,36 +737,35 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                     Drill into Returns →
                   </button>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
-                        <th className="py-2 px-2.5 font-semibold">Category</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Dispatch Value</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Returns Value</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Leakage %</th>
-                        <th className="py-2 px-2.5 font-semibold pl-3">Top Reason</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#f1f3f4]">
-                      {(wp.categories || []).map((c: Record<string, unknown>) => (
-                        <tr key={String(c.category)} className="hover:bg-[#f8fafd] transition-colors">
-                          <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(c.category)}</td>
-                          <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
-                            {formatInrCompact(Number(c.dispatch_value_inr))}
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#d93025]">
-                            {formatInrCompact(Number(c.returns_value_inr))}
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono font-bold text-[#d93025]">
-                            {Number(c.returns_pct_of_dispatch).toFixed(2)}%
-                          </td>
-                          <td className="py-2 px-2.5 pl-3 text-[#3c4043]">{String(c.leading_reason)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <PaginatedTable<Record<string, unknown>>
+                  items={(wp.categories || []) as Record<string, unknown>[]}
+                  pageSize={5}
+                  header={
+                    <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                      <th className="py-2 px-2.5 font-semibold">Category</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Dispatch Value</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Returns Value</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Leakage %</th>
+                      <th className="py-2 px-2.5 font-semibold pl-3">Top Reason</th>
+                    </tr>
+                  }
+                  keyExtractor={(c, idx) => String(c.category || idx)}
+                  renderRow={(c) => (
+                    <tr className="hover:bg-[#f8fafd] transition-colors">
+                      <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(c.category)}</td>
+                      <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
+                        {formatInrCompact(Number(c.dispatch_value_inr))}
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#d93025]">
+                        {formatInrCompact(Number(c.returns_value_inr))}
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono font-bold text-[#d93025]">
+                        {Number(c.returns_pct_of_dispatch).toFixed(2)}%
+                      </td>
+                      <td className="py-2 px-2.5 pl-3 text-[#3c4043]">{String(c.leading_reason)}</td>
+                    </tr>
+                  )}
+                />
               </div>
             </div>
 
@@ -781,59 +778,57 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                 <p className="mb-3 text-[11px] text-[#5f6368]">
                   Click any region to filter the entire Control Tower for that Regional Manager
                 </p>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
-                        <th className="py-2 px-2.5 font-semibold">Region · RM</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Case Fill</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Each Fill</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">OTIF %</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">&gt;2h Late</th>
+                <PaginatedTable<Record<string, unknown>>
+                  items={(data.service?.byRegion || []) as Record<string, unknown>[]}
+                  pageSize={5}
+                  header={
+                    <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                      <th className="py-2 px-2.5 font-semibold">Region · RM</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Case Fill</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Each Fill</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">OTIF %</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">&gt;2h Late</th>
+                    </tr>
+                  }
+                  keyExtractor={(rg, idx) => String(rg.region_name || idx)}
+                  renderRow={(rg) => {
+                    const selected = filters.region === rg.region_name;
+                    return (
+                      <tr
+                        onClick={() =>
+                          updateFilter(
+                            "region",
+                            selected ? "ALL" : String(rg.region_name)
+                          )
+                        }
+                        className={`cursor-pointer transition-colors ${
+                          selected ? "bg-[#e8f0fe]" : "hover:bg-[#f8fafd]"
+                        }`}
+                      >
+                        <td className="py-2.5 px-2.5">
+                          <div className="font-semibold text-[#202124]">
+                            {String(rg.region_name)}
+                          </div>
+                          <div className="text-[10px] text-[#5f6368]">
+                            {String(rg.regional_manager)}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right font-mono text-[#202124]">
+                          {Number(rg.case_fill_rate_pct).toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right font-mono text-[#5f6368]">
+                          {Number(rg.each_fill_rate_pct).toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right font-mono font-bold text-[#1a73e8]">
+                          {Number(rg.otif_pct).toFixed(2)}%
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right font-mono text-[#e37400]">
+                          {Number(rg.late_gt_2h_pct).toFixed(1)}%
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#f1f3f4]">
-                      {(data.service?.byRegion || []).map((rg: Record<string, unknown>) => {
-                        const selected = filters.region === rg.region_name;
-                        return (
-                          <tr
-                            key={String(rg.region_name)}
-                            onClick={() =>
-                              updateFilter(
-                                "region",
-                                selected ? "ALL" : String(rg.region_name)
-                              )
-                            }
-                            className={`cursor-pointer transition-colors ${
-                              selected ? "bg-[#e8f0fe]" : "hover:bg-[#f8fafd]"
-                            }`}
-                          >
-                            <td className="py-2.5 px-2.5">
-                              <div className="font-semibold text-[#202124]">
-                                {String(rg.region_name)}
-                              </div>
-                              <div className="text-[10px] text-[#5f6368]">
-                                {String(rg.regional_manager)}
-                              </div>
-                            </td>
-                            <td className="py-2.5 px-2.5 text-right font-mono text-[#202124]">
-                              {Number(rg.case_fill_rate_pct).toFixed(2)}%
-                            </td>
-                            <td className="py-2.5 px-2.5 text-right font-mono text-[#5f6368]">
-                              {Number(rg.each_fill_rate_pct).toFixed(2)}%
-                            </td>
-                            <td className="py-2.5 px-2.5 text-right font-mono font-bold text-[#1a73e8]">
-                              {Number(rg.otif_pct).toFixed(2)}%
-                            </td>
-                            <td className="py-2.5 px-2.5 text-right font-mono text-[#e37400]">
-                              {Number(rg.late_gt_2h_pct).toFixed(1)}%
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                    );
+                  }}
+                />
               </div>
 
               <div className="xl:col-span-7 rounded-2xl border border-[#dadce0] bg-white p-5 shadow-2xs">
@@ -917,38 +912,37 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                   Analyze in Copilot →
                 </button>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
-                      <th className="py-2 px-2.5 font-semibold">SKU Code</th>
-                      <th className="py-2 px-2.5 font-semibold">Product Name</th>
-                      <th className="py-2 px-2.5 font-semibold">Category</th>
-                      <th className="py-2 px-2.5 font-semibold">Discontinued Date</th>
-                      <th className="py-2 px-2.5 text-right font-semibold">Post-Cutoff Lines</th>
-                      <th className="py-2 px-2.5 text-right font-semibold">Ordered Value</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#f1f3f4]">
-                    {(data.service?.discontinuedOrders || []).map((d: Record<string, unknown>) => (
-                      <tr key={String(d.sku_code)} className="hover:bg-[#f8fafd] transition-colors">
-                        <td className="py-2 px-2.5 font-mono text-[11px] text-[#1a73e8] font-medium">
-                          {String(d.sku_code)}
-                        </td>
-                        <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(d.product_name)}</td>
-                        <td className="py-2 px-2.5 text-[#5f6368]">{String(d.category)}</td>
-                        <td className="py-2 px-2.5 font-mono text-[#d93025]">{String(d.discontinued_date)}</td>
-                        <td className="py-2 px-2.5 text-right font-mono font-bold text-[#d93025]">
-                          {Number(d.lines_ordered_post_discontinuation).toLocaleString()}
-                        </td>
-                        <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#202124]">
-                          {formatInrCompact(Number(d.ordered_value_inr))}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <PaginatedTable<Record<string, unknown>>
+                items={(data.service?.discontinuedOrders || []) as Record<string, unknown>[]}
+                pageSize={5}
+                header={
+                  <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                    <th className="py-2 px-2.5 font-semibold">SKU Code</th>
+                    <th className="py-2 px-2.5 font-semibold">Product Name</th>
+                    <th className="py-2 px-2.5 font-semibold">Category</th>
+                    <th className="py-2 px-2.5 font-semibold">Discontinued Date</th>
+                    <th className="py-2 px-2.5 text-right font-semibold">Post-Cutoff Lines</th>
+                    <th className="py-2 px-2.5 text-right font-semibold">Ordered Value</th>
+                  </tr>
+                }
+                keyExtractor={(d, idx) => String(d.sku_code || idx)}
+                renderRow={(d) => (
+                  <tr className="hover:bg-[#f8fafd] transition-colors">
+                    <td className="py-2 px-2.5 font-mono text-[11px] text-[#1a73e8] font-medium">
+                      {String(d.sku_code)}
+                    </td>
+                    <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(d.product_name)}</td>
+                    <td className="py-2 px-2.5 text-[#5f6368]">{String(d.category)}</td>
+                    <td className="py-2 px-2.5 font-mono text-[#d93025]">{String(d.discontinued_date)}</td>
+                    <td className="py-2 px-2.5 text-right font-mono font-bold text-[#d93025]">
+                      {Number(d.lines_ordered_post_discontinuation).toLocaleString()}
+                    </td>
+                    <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#202124]">
+                      {formatInrCompact(Number(d.ordered_value_inr))}
+                    </td>
+                  </tr>
+                )}
+              />
             </div>
           </div>
         )}
@@ -1001,38 +995,37 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                 <p className="mb-3 text-[11px] text-[#5f6368]">
                   Excursions and reefer mismatches by distribution warehouse
                 </p>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
-                        <th className="py-2 px-2.5 font-semibold">DC Code</th>
-                        <th className="py-2 px-2.5 font-semibold">Warehouse Name</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Chilled Drops</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Excursions</th>
-                        <th className="py-2 px-2.5 text-right font-semibold">Rate / 100</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#f1f3f4]">
-                      {(data.coldChain?.byWarehouse || []).map((w: Record<string, unknown>) => (
-                        <tr key={String(w.warehouse_code)} className="hover:bg-[#f8fafd] transition-colors">
-                          <td className="py-2 px-2.5 font-mono text-[11px] text-[#1a73e8] font-medium">
-                            {String(w.warehouse_code)}
-                          </td>
-                          <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(w.warehouse_name)}</td>
-                          <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
-                            {Number(w.chilled_deliveries).toLocaleString()}
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono text-[#e37400] font-semibold">
-                            {Number(w.excursions_count).toLocaleString()}
-                          </td>
-                          <td className="py-2 px-2.5 text-right font-mono font-bold text-[#e37400]">
-                            {Number(w.excursions_per_100).toFixed(2)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <PaginatedTable<Record<string, unknown>>
+                  items={(data.coldChain?.byWarehouse || []) as Record<string, unknown>[]}
+                  pageSize={5}
+                  header={
+                    <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                      <th className="py-2 px-2.5 font-semibold">DC Code</th>
+                      <th className="py-2 px-2.5 font-semibold">Warehouse Name</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Chilled Drops</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Excursions</th>
+                      <th className="py-2 px-2.5 text-right font-semibold">Rate / 100</th>
+                    </tr>
+                  }
+                  keyExtractor={(w, idx) => String(w.warehouse_code || idx)}
+                  renderRow={(w) => (
+                    <tr className="hover:bg-[#f8fafd] transition-colors">
+                      <td className="py-2 px-2.5 font-mono text-[11px] text-[#1a73e8] font-medium">
+                        {String(w.warehouse_code)}
+                      </td>
+                      <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(w.warehouse_name)}</td>
+                      <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
+                        {Number(w.chilled_deliveries).toLocaleString()}
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono text-[#e37400] font-semibold">
+                        {Number(w.excursions_count).toLocaleString()}
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono font-bold text-[#e37400]">
+                        {Number(w.excursions_per_100).toFixed(2)}
+                      </td>
+                    </tr>
+                  )}
+                />
               </div>
             </div>
           </div>
@@ -1056,42 +1049,41 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                   <p className="mb-3 text-[11px] text-[#5f6368]">
                     Invoiced amounts via Partner Logistics API across 5 freight carriers
                   </p>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
-                          <th className="py-2 px-2.5 font-semibold">Carrier Name</th>
-                          <th className="py-2 px-2.5 text-right font-semibold">Invoices</th>
-                          <th className="py-2 px-2.5 text-right font-semibold">Base Freight</th>
-                          <th className="py-2 px-2.5 text-right font-semibold">Fuel Surcharge</th>
-                          <th className="py-2 px-2.5 text-right font-semibold">Detention Fees</th>
-                          <th className="py-2 px-2.5 text-right font-semibold">Total ₹</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#f1f3f4]">
-                        {(data.money?.carrierBreakdown || []).map((c: Record<string, unknown>) => (
-                          <tr key={String(c.carrier_name)} className="hover:bg-[#f8fafd] transition-colors">
-                            <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(c.carrier_name)}</td>
-                            <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
-                              {Number(c.invoices_count).toLocaleString()}
-                            </td>
-                            <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
-                              {formatInrCompact(Number(c.base_charge_inr))}
-                            </td>
-                            <td className="py-2 px-2.5 text-right font-mono text-[#5f6368]">
-                              {formatInrCompact(Number(c.fuel_surcharge_inr))}
-                            </td>
-                            <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#d93025]">
-                              {formatInrCompact(Number(c.detention_charge_inr))}
-                            </td>
-                            <td className="py-2 px-2.5 text-right font-mono font-bold text-[#1a73e8]">
-                              {formatInrCompact(Number(c.total_charge_inr))}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <PaginatedTable<Record<string, unknown>>
+                    items={(data.money?.carrierBreakdown || []) as Record<string, unknown>[]}
+                    pageSize={5}
+                    header={
+                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                        <th className="py-2 px-2.5 font-semibold">Carrier Name</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Invoices</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Base Freight</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Fuel Surcharge</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Detention Fees</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Total ₹</th>
+                      </tr>
+                    }
+                    keyExtractor={(c, idx) => String(c.carrier_name || idx)}
+                    renderRow={(c) => (
+                      <tr className="hover:bg-[#f8fafd] transition-colors">
+                        <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(c.carrier_name)}</td>
+                        <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
+                          {Number(c.invoices_count).toLocaleString()}
+                        </td>
+                        <td className="py-2 px-2.5 text-right font-mono text-[#3c4043]">
+                          {formatInrCompact(Number(c.base_charge_inr))}
+                        </td>
+                        <td className="py-2 px-2.5 text-right font-mono text-[#5f6368]">
+                          {formatInrCompact(Number(c.fuel_surcharge_inr))}
+                        </td>
+                        <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#d93025]">
+                          {formatInrCompact(Number(c.detention_charge_inr))}
+                        </td>
+                        <td className="py-2 px-2.5 text-right font-mono font-bold text-[#1a73e8]">
+                          {formatInrCompact(Number(c.total_charge_inr))}
+                        </td>
+                      </tr>
+                    )}
+                  />
                 </div>
               </div>
             )}
@@ -1131,55 +1123,54 @@ export function ControlTowerClient({ initialData }: { initialData: DashboardPayl
                       Compare in Copilot →
                     </button>
                   </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
-                          <th className="py-2 px-2.5 font-semibold">SKU Code</th>
-                          <th className="py-2 px-2.5 font-semibold">Product Name</th>
-                          <th className="py-2 px-2.5 font-semibold">Category</th>
-                          <th className="py-2 px-2.5 text-right font-semibold">MRP ₹</th>
-                          <th className="py-2 px-2.5 text-right font-semibold">Lowest Shelf ₹</th>
-                          <th className="py-2 px-2.5 text-right font-semibold">Discount Gap %</th>
-                          <th className="py-2 px-2.5 font-semibold pl-3">Status</th>
+                  <PaginatedTable<Record<string, unknown>>
+                    items={(data.price?.top20Mumbai || []) as Record<string, unknown>[]}
+                    pageSize={5}
+                    header={
+                      <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] text-[#5f6368]">
+                        <th className="py-2 px-2.5 font-semibold">SKU Code</th>
+                        <th className="py-2 px-2.5 font-semibold">Product Name</th>
+                        <th className="py-2 px-2.5 font-semibold">Category</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">MRP ₹</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Lowest Shelf ₹</th>
+                        <th className="py-2 px-2.5 text-right font-semibold">Discount Gap %</th>
+                        <th className="py-2 px-2.5 font-semibold pl-3">Status</th>
+                      </tr>
+                    }
+                    keyExtractor={(p, idx) => String(p.sku_code || idx)}
+                    renderRow={(p) => {
+                      const gap = p.discount_gap_pct !== null ? Number(p.discount_gap_pct) : null;
+                      return (
+                        <tr className="hover:bg-[#f8fafd] transition-colors">
+                          <td className="py-2 px-2.5 font-mono text-[11px] text-[#1a73e8] font-medium">
+                            {String(p.sku_code)}
+                          </td>
+                          <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(p.product_name)}</td>
+                          <td className="py-2 px-2.5 text-[#5f6368]">{String(p.category)}</td>
+                          <td className="py-2 px-2.5 text-right font-mono font-medium text-[#202124]">
+                            ₹{Number(p.mrp_inr).toFixed(2)}
+                          </td>
+                          <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#1a73e8]">
+                            {p.lowest_shelf_price_inr !== null ? `₹${Number(p.lowest_shelf_price_inr).toFixed(2)}` : "—"}
+                          </td>
+                          <td className="py-2 px-2.5 text-right font-mono font-bold text-[#e37400]">
+                            {gap !== null ? `${gap.toFixed(1)}%` : "N/A"}
+                          </td>
+                          <td className="py-2 px-2.5 pl-3">
+                            {p.lowest_shelf_price_inr !== null ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#e6f4ea] text-[#1e8e3e]">
+                                Monitored
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#f1f3f4] text-[#5f6368]">
+                                Unmonitored in Mumbai
+                              </span>
+                            )}
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#f1f3f4]">
-                        {(data.price?.top20Mumbai || []).map((p: Record<string, unknown>) => {
-                          const gap = p.discount_gap_pct !== null ? Number(p.discount_gap_pct) : null;
-                          return (
-                            <tr key={String(p.sku_code)} className="hover:bg-[#f8fafd] transition-colors">
-                              <td className="py-2 px-2.5 font-mono text-[11px] text-[#1a73e8] font-medium">
-                                {String(p.sku_code)}
-                              </td>
-                              <td className="py-2 px-2.5 font-semibold text-[#202124]">{String(p.product_name)}</td>
-                              <td className="py-2 px-2.5 text-[#5f6368]">{String(p.category)}</td>
-                              <td className="py-2 px-2.5 text-right font-mono font-medium text-[#202124]">
-                                ₹{Number(p.mrp_inr).toFixed(2)}
-                              </td>
-                              <td className="py-2 px-2.5 text-right font-mono font-semibold text-[#1a73e8]">
-                                {p.lowest_shelf_price_inr !== null ? `₹${Number(p.lowest_shelf_price_inr).toFixed(2)}` : "—"}
-                              </td>
-                              <td className="py-2 px-2.5 text-right font-mono font-bold text-[#e37400]">
-                                {gap !== null ? `${gap.toFixed(1)}%` : "N/A"}
-                              </td>
-                              <td className="py-2 px-2.5 pl-3">
-                                {p.lowest_shelf_price_inr !== null ? (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#e6f4ea] text-[#1e8e3e]">
-                                    Monitored
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#f1f3f4] text-[#5f6368]">
-                                    Unmonitored in Mumbai
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                      );
+                    }}
+                  />
                 </div>
               </div>
             )}
