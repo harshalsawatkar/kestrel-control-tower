@@ -31,9 +31,11 @@ function sqlStr(val: string | null | undefined): string {
   return `'${String(val).replace(/'/g, "''")}'`;
 }
 
-function sqlNum(val: number | null | undefined): string {
-  if (val === null || val === undefined || !Number.isFinite(val)) return "NULL";
-  return String(val);
+function sqlNum(val: number | string | null | undefined): string {
+  if (val === null || val === undefined || val === "") return "NULL";
+  const num = typeof val === "number" ? val : Number(val);
+  if (!Number.isFinite(num)) return "NULL";
+  return String(num);
 }
 
 function sqlBool(val: boolean | null | undefined): string {
