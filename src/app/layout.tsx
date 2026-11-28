@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, Roboto_Mono } from "next/font/google";
+import { config } from "@fortawesome/fontawesome-svg-core";
+import "@fortawesome/fontawesome-svg-core/styles.css";
 import { AuthProvider } from "@/lib/auth/context";
 import "./globals.css";
+
+// Prevent FontAwesome from dynamically inserting <style> tags on every render
+config.autoAddCss = false;
 
 const sans = Plus_Jakarta_Sans({
   subsets: ["latin"],

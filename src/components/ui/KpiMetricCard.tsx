@@ -23,7 +23,7 @@ export interface KpiMetricCardProps {
   footerRight?: string;
 }
 
-export function KpiMetricCard({
+export const KpiMetricCard = React.memo(function KpiMetricCard({
   label,
   value,
   valueSuffix,
@@ -53,4 +53,4 @@ export function KpiMetricCard({
       </div>
     </div>
   );
-}
+});

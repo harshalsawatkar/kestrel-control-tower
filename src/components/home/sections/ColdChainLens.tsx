@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import type { DashboardData } from "@/lib/analytics";
 import { formatCount, formatInrCompact } from "@/lib/formatters";
 import {
@@ -16,22 +16,21 @@ export interface ColdChainLensProps {
   onAskCopilot: (question: string) => void;
 }
 
-export function ColdChainLens({
+export const ColdChainLens = React.memo(function ColdChainLens({
   coldChain,
   warehousesScorecard,
   onAskCopilot,
 }: ColdChainLensProps) {
-  const excByDc = new Map<string, number>();
-  for (const w of (warehousesScorecard || []) as Record<string, unknown>[]) {
-    excByDc.set(String(w.warehouse_code), Number(w.excursions_per_100_chilled || 0));
-  }
-
-  const inventoryRows: Record<string, unknown>[] = (
-    (coldChain?.inventoryByWarehouse || []) as Record<string, unknown>[]
-  ).map((inv) => ({
-    ...inv,
-    excursions_per_100: excByDc.get(String(inv.warehouse_code)) ?? 0,
-  }));
+  const inventoryRows: Record<string, unknown>[] = useMemo(() => {
+    const excByDc = new Map<string, number>();
+    for (const w of (warehousesScorecard || []) as Record<string, unknown>[]) {
+      excByDc.set(String(w.warehouse_code), Number(w.excursions_per_100_chilled || 0));
+    }
+    return ((coldChain?.inventoryByWarehouse || []) as Record<string, unknown>[]).map((inv) => ({
+      ...inv,
+      excursions_per_100: excByDc.get(String(inv.warehouse_code)) ?? 0,
+    }));
+  }, [warehousesScorecard, coldChain?.inventoryByWarehouse]);
 
   const inventoryColumns: DataColumn<Record<string, unknown>>[] = [
     {
@@ -116,4 +115,4 @@ export function ColdChainLens({
       </div>
     </div>
   );
-}
+});

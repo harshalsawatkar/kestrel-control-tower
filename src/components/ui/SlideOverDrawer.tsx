@@ -75,15 +75,15 @@ export function SlideOverDrawer({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/35 backdrop-blur-2xs"
+            className="fixed inset-0 bg-black/40"
           />
 
           <motion.aside
             initial={{ x: isLeft ? "-100%" : "100%" }}
             animate={{ x: 0 }}
             exit={{ x: isLeft ? "-100%" : "100%" }}
-            transition={{ type: "spring", damping: 30, stiffness: 320 }}
-            className={`relative flex h-full w-full ${widthClass} flex-col bg-white shadow-2xl ${
+            transition={{ type: "spring", damping: 32, stiffness: 360 }}
+            className={`relative flex h-full w-full ${widthClass} flex-col bg-white shadow-2xl gpu-layer ${
               isLeft ? "border-r border-[#dadce0]" : "border-l border-[#dadce0]"
             }`}
           >

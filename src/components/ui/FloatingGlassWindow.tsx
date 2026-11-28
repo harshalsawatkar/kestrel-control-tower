@@ -63,17 +63,17 @@ export function FloatingGlassWindow({
         {mode === "pill" && (
           <motion.div
             key="floating-copilot-pill"
-            initial={{ opacity: 0, y: 24, scale: 0.94 }}
+            initial={{ opacity: 0, y: 18, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.95 }}
-            transition={{ type: "spring", damping: 26, stiffness: 340 }}
-            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[min(92vw,560px)]"
+            exit={{ opacity: 0, y: 12, scale: 0.97 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[min(92vw,560px)] gpu-layer"
           >
             <button
               type="button"
               onClick={() => onModeChange("normal")}
               aria-label={pillPlaceholder}
-              className="group flex w-full items-center gap-3 rounded-full border border-white/85 bg-white/72 backdrop-blur-xl px-4 py-2.5 text-left ring-1 ring-[#dadce0]/85 shadow-[0_12px_36px_rgba(26,115,232,0.16),0_4px_12px_rgba(32,33,36,0.08)] hover:bg-white/90 hover:ring-[#1a73e8]/50 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+              className="group flex w-full items-center gap-3 rounded-full border border-[#dadce0] bg-white/95 backdrop-blur-sm px-4 py-2.5 text-left shadow-lg ring-1 ring-black/5 hover:bg-white hover:border-[#1a73e8]/60 hover:shadow-xl transition-all duration-150 cursor-pointer"
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1a73e8]/12 text-[#1a73e8] group-hover:bg-[#1a73e8] group-hover:text-white transition-colors">
                 <FontAwesomeIcon
@@ -106,31 +106,30 @@ export function FloatingGlassWindow({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.18 }}
+              transition={{ duration: 0.15 }}
               onClick={() => onModeChange("pill")}
-              className="fixed inset-0 bg-[#202124]/25 backdrop-blur-xs"
+              className="fixed inset-0 bg-[#202124]/30"
             />
 
             {/* Centered Glassmorphic Window */}
             <motion.section
-              key="floating-window-shell"
               role="dialog"
               aria-modal="true"
               aria-label={title}
-              initial={{ opacity: 0, y: 40, scale: 0.92 }}
+              initial={{ opacity: 0, y: 20, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 36, scale: 0.93 }}
-              transition={{ type: "spring", damping: 28, stiffness: 320 }}
-              className={`relative z-10 flex flex-col overflow-hidden border border-white/90 bg-white/88 backdrop-blur-2xl ring-1 ring-[#dadce0] shadow-[0_28px_80px_rgba(32,33,36,0.26)] transition-[width,height,border-radius] duration-300 ease-out ${
+              exit={{ opacity: 0, y: 16, scale: 0.97 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className={`relative z-10 flex flex-col overflow-hidden border border-[#dadce0] bg-white/98 backdrop-blur-sm shadow-2xl transition-[width,height,border-radius] duration-200 ease-out gpu-layer ${
                 isMaximized
                   ? "w-[min(98vw,1480px)] h-[93vh] rounded-2xl"
-                  : "w-[min(94vw,860px)] h-[min(82vh,680px)] rounded-3xl"
+                  : "w-[min(94vw,860px)] h-[min(82vh,680px)] rounded-2xl"
               }`}
             >
               {/* iOS / macOS Window Titlebar */}
               <div
                 onDoubleClick={() => onModeChange(isMaximized ? "normal" : "maximized")}
-                className="flex items-center justify-between gap-3 border-b border-[#dadce0]/80 bg-white/75 backdrop-blur-md px-4 py-3 select-none"
+                className="flex items-center justify-between gap-3 border-b border-[#dadce0] bg-[#f8fafd] px-4 py-3 select-none"
               >
                 {/* Left: iOS / macOS Traffic Lights (Cancel/Close, Minimize, Maximize) */}
                 <div className="group flex items-center space-x-2 shrink-0">

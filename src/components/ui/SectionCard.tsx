@@ -26,7 +26,7 @@ export interface SectionCardProps {
   children: React.ReactNode;
 }
 
-export function SectionCard({
+export const SectionCard = React.memo(function SectionCard({
   title,
   subtitle,
   accent = "neutral",
@@ -69,4 +69,4 @@ export function SectionCard({
       <div className="flex-1">{children}</div>
     </section>
   );
-}
+});

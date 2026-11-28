@@ -342,7 +342,7 @@ export function CopilotFloatingDock({
                         key={idx}
                         type="button"
                         onClick={() => sendMessage({ text: prompt })}
-                        className="rounded-xl border border-[#dadce0] bg-white/95 p-2.5 text-left text-xs text-[#3c4043] hover:border-[#1a73e8] hover:bg-[#e8f0fe] hover:text-[#1a73e8] transition-all cursor-pointer shadow-2xs"
+                        className="rounded-xl border border-[#dadce0] bg-white/95 p-2.5 text-left text-xs text-[#3c4043] hover:border-[#1a73e8] hover:bg-[#e8f0fe] hover:text-[#1a73e8] transition-colors duration-150 cursor-pointer shadow-2xs"
                       >
                         <span className="font-semibold mr-1.5 text-[#1a73e8]">{idx + 1}.</span>
                         {prompt}
@@ -423,7 +423,7 @@ export function CopilotFloatingDock({
 
           <form
             onSubmit={handleSubmit}
-            className="border-t border-[#dadce0]/80 bg-white/85 backdrop-blur-md p-3.5"
+            className="border-t border-[#dadce0] bg-white p-3.5"
           >
             <div className="flex items-center gap-2">
               <input

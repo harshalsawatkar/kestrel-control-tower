@@ -16,7 +16,10 @@ export interface ExecutiveKpiStripProps {
   unit: UnitMode;
 }
 
-export function ExecutiveKpiStrip({ kpis, unit }: ExecutiveKpiStripProps) {
+export const ExecutiveKpiStrip = React.memo(function ExecutiveKpiStrip({
+  kpis,
+  unit,
+}: ExecutiveKpiStripProps) {
   const cards: KpiMetricCardProps[] = [
     {
       id: "fill-rate",
@@ -83,4 +86,4 @@ export function ExecutiveKpiStrip({ kpis, unit }: ExecutiveKpiStripProps) {
       ))}
     </section>
   );
-}
+});

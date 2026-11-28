@@ -119,25 +119,30 @@ export function HomeView({ initialData }: HomeViewProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const updateFilter = <K extends keyof GlobalFilters>(key: K, val: GlobalFilters[K]) => {
-    if (
-      key === "region" &&
-      !permissions.view_all_regions &&
-      user.assignedRegion &&
-      val !== user.assignedRegion
-    ) {
-      return;
-    }
-    const next = { ...filters, [key]: val };
-    setFilters(next);
-    setBriefText(null);
-    fetchDashboard(next);
-  };
+  const updateFilter = useCallback(
+    <K extends keyof GlobalFilters>(key: K, val: GlobalFilters[K]) => {
+      if (
+        key === "region" &&
+        !permissions.view_all_regions &&
+        user.assignedRegion &&
+        val !== user.assignedRegion
+      ) {
+        return;
+      }
+      setFilters((prev) => {
+        const next = { ...prev, [key]: val };
+        fetchDashboard(next);
+        return next;
+      });
+      setBriefText(null);
+    },
+    [permissions.view_all_regions, user.assignedRegion, fetchDashboard]
+  );
 
-  const askCopilot = (question?: string) => {
+  const askCopilot = useCallback((question?: string) => {
     if (question) setQueuedQuestion(question);
     setCopilotMode((prev) => (prev === "pill" ? "normal" : prev));
-  };
+  }, []);
 
   const generateExecutiveBrief = async () => {
     setBriefLoading(true);

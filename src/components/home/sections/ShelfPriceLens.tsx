@@ -19,7 +19,7 @@ export interface ShelfPriceLensProps {
   onAskCopilot: (question: string) => void;
 }
 
-export function ShelfPriceLens({
+export const ShelfPriceLens = React.memo(function ShelfPriceLens({
   pricing,
   monitoredCities,
   onOpenSettings,
@@ -224,4 +224,4 @@ export function ShelfPriceLens({
       </div>
     </div>
   );
-}
+});

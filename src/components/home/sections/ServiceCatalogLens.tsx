@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import type { DashboardData } from "@/lib/analytics";
 import type { UnitMode } from "@/lib/types";
 import { formatCount, formatInrCompact } from "@/lib/formatters";
@@ -18,7 +18,11 @@ export interface ServiceCatalogLensProps {
   onAskCopilot: (question: string) => void;
 }
 
-export function ServiceCatalogLens({ service, unit, onAskCopilot }: ServiceCatalogLensProps) {
+export const ServiceCatalogLens = React.memo(function ServiceCatalogLens({
+  service,
+  unit,
+  onAskCopilot,
+}: ServiceCatalogLensProps) {
   const discSummary = service.discontinuedSummary;
   const discOutlets = (service.discontinuedTopOutlets || []) as Record<string, unknown>[];
   const shortReasons = (service.shortReasons || []) as Record<string, unknown>[];
@@ -66,35 +70,38 @@ export function ServiceCatalogLens({ service, unit, onAskCopilot }: ServiceCatal
     },
   ];
 
-  const shortReasonColumns: DataColumn<Record<string, unknown>>[] = [
-    {
-      key: "reason",
-      header: "Short-Supply Reason Code",
-      cellClassName: "font-mono text-[11px] font-semibold text-[#202124]",
-      render: (s) => String(s.short_reason_code || "UNSPECIFIED"),
-    },
-    {
-      key: "lines",
-      header: "Affected Lines",
-      align: "right",
-      cellClassName: "font-mono text-[#3c4043]",
-      render: (s) => formatCount(Number(s.lines_count)),
-    },
-    {
-      key: "units",
-      header: `Short ${unit}s`,
-      align: "right",
-      cellClassName: "font-mono font-semibold text-[#e37400]",
-      render: (s) => formatCount(Number(s.lost_units)),
-    },
-    {
-      key: "value",
-      header: "Short Value",
-      align: "right",
-      cellClassName: "font-mono font-bold text-[#d93025]",
-      render: (s) => formatInrCompact(Number(s.lost_value_inr)),
-    },
-  ];
+  const shortReasonColumns: DataColumn<Record<string, unknown>>[] = useMemo(
+    () => [
+      {
+        key: "reason",
+        header: "Short-Supply Reason Code",
+        cellClassName: "font-mono text-[11px] font-semibold text-[#202124]",
+        render: (s) => String(s.short_reason_code || "UNSPECIFIED"),
+      },
+      {
+        key: "lines",
+        header: "Affected Lines",
+        align: "right",
+        cellClassName: "font-mono text-[#3c4043]",
+        render: (s) => formatCount(Number(s.lines_count)),
+      },
+      {
+        key: "units",
+        header: `Short ${unit}s`,
+        align: "right",
+        cellClassName: "font-mono font-semibold text-[#e37400]",
+        render: (s) => formatCount(Number(s.lost_units)),
+      },
+      {
+        key: "value",
+        header: "Short Value",
+        align: "right",
+        cellClassName: "font-mono font-bold text-[#d93025]",
+        render: (s) => formatInrCompact(Number(s.lost_value_inr)),
+      },
+    ],
+    [unit]
+  );
 
   return (
     <div className="space-y-5">
@@ -156,4 +163,4 @@ export function ServiceCatalogLens({ service, unit, onAskCopilot }: ServiceCatal
       </SectionCard>
     </div>
   );
-}
+});

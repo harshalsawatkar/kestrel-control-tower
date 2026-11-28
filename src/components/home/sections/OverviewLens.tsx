@@ -19,7 +19,7 @@ export interface OverviewLensProps {
   onAskCopilot: (question: string) => void;
 }
 
-export function OverviewLens({
+export const OverviewLens = React.memo(function OverviewLens({
   data,
   filters,
   onUpdateRegion,
@@ -369,4 +369,4 @@ export function OverviewLens({
       </div>
     </div>
   );
-}
+});

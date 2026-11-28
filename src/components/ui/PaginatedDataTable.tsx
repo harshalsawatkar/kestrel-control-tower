@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
 
@@ -30,7 +30,7 @@ const ALIGN_CLASS: Record<"left" | "right" | "center", string> = {
   center: "text-center",
 };
 
-export function PaginatedDataTable<T>({
+function PaginatedDataTableInner<T>({
   columns,
   items,
   keyExtractor,
@@ -52,7 +52,10 @@ export function PaginatedDataTable<T>({
   }, [totalPages, page]);
 
   const startIndex = (page - 1) * pageSize;
-  const pagedItems = safeItems.slice(startIndex, startIndex + pageSize);
+  const pagedItems = useMemo(
+    () => safeItems.slice(startIndex, startIndex + pageSize),
+    [safeItems, startIndex, pageSize]
+  );
   const startDisplay = totalCount === 0 ? 0 : startIndex + 1;
   const endDisplay = Math.min(startIndex + pageSize, totalCount);
 
@@ -65,9 +68,8 @@ export function PaginatedDataTable<T>({
               {columns.map((col) => (
                 <th
                   key={col.key}
-                  className={`py-2 px-2.5 font-semibold whitespace-nowrap ${
-                    ALIGN_CLASS[col.align || "left"]
-                  } ${col.headerClassName || ""}`}
+                  className={`py-2 px-2.5 font-semibold whitespace-nowrap ${ALIGN_CLASS[col.align || "left"]
+                    } ${col.headerClassName || ""}`}
                 >
                   {col.header}
                 </th>
@@ -89,16 +91,14 @@ export function PaginatedDataTable<T>({
                   <tr
                     key={keyExtractor(item, absIndex)}
                     onClick={onRowClick ? () => onRowClick(item) : undefined}
-                    className={`transition-colors ${onRowClick ? "cursor-pointer" : ""} ${
-                      selected ? "bg-[#e8f0fe]" : "hover:bg-[#f8fafd]"
-                    }`}
+                    className={`transition-colors ${onRowClick ? "cursor-pointer" : ""} ${selected ? "bg-[#e8f0fe]" : "hover:bg-[#f8fafd]"
+                      }`}
                   >
                     {columns.map((col) => (
                       <td
                         key={col.key}
-                        className={`py-2 px-2.5 ${ALIGN_CLASS[col.align || "left"]} ${
-                          col.cellClassName || ""
-                        }`}
+                        className={`py-2 px-2.5 ${ALIGN_CLASS[col.align || "left"]} ${col.cellClassName || ""
+                          }`}
                       >
                         {col.render(item, absIndex)}
                       </td>
@@ -150,3 +150,7 @@ export function PaginatedDataTable<T>({
     </div>
   );
 }
+
+export const PaginatedDataTable = React.memo(
+  PaginatedDataTableInner
+) as typeof PaginatedDataTableInner;

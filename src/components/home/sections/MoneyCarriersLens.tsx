@@ -18,7 +18,7 @@ export interface MoneyCarriersLensProps {
   onAskCopilot: (question: string) => void;
 }
 
-export function MoneyCarriersLens({
+export const MoneyCarriersLens = React.memo(function MoneyCarriersLens({
   money,
   onOpenSettings,
   onAskCopilot,
@@ -173,4 +173,4 @@ export function MoneyCarriersLens({
       </SectionCard>
     </div>
   );
-}
+});

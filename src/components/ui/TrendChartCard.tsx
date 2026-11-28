@@ -43,7 +43,7 @@ const TOOLTIP_STYLE = {
   fontSize: 12,
 };
 
-export function TrendChartCard({
+export const TrendChartCard = React.memo(function TrendChartCard({
   title,
   subtitle,
   accent = "neutral",
@@ -65,7 +65,7 @@ export function TrendChartCard({
       className={className}
     >
       <div className={`${heightClass} w-full`}>
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" debounce={50}>
           {chartType === "bar" ? (
             <BarChart data={data}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e8eaed" />
@@ -74,7 +74,14 @@ export function TrendChartCard({
               <Tooltip contentStyle={TOOLTIP_STYLE} />
               {series.length > 1 && <Legend wrapperStyle={{ fontSize: 11 }} />}
               {series.map((s) => (
-                <Bar key={s.dataKey} dataKey={s.dataKey} name={s.name} fill={s.color} radius={[6, 6, 0, 0]} />
+                <Bar
+                  key={s.dataKey}
+                  dataKey={s.dataKey}
+                  name={s.name}
+                  fill={s.color}
+                  radius={[6, 6, 0, 0]}
+                  isAnimationActive={false}
+                />
               ))}
             </BarChart>
           ) : (
@@ -93,6 +100,7 @@ export function TrendChartCard({
                   stroke={s.color}
                   strokeWidth={2}
                   dot={false}
+                  isAnimationActive={false}
                 />
               ))}
             </LineChart>
@@ -101,4 +109,4 @@ export function TrendChartCard({
       </div>
     </SectionCard>
   );
-}
+});
