@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import { execSync } from "node:child_process";
 import { describe, it, expect, beforeAll } from "vitest";
 import {
   extractCardPriceInr,
@@ -7,7 +9,7 @@ import {
   parseRobotsTxt,
 } from "@/lib/ingest/bazaarpulse";
 import { fetchWithResilience } from "@/lib/ingest/partner-api";
-import { getMart, queryMart, runSafeReadonlySql } from "@/lib/db";
+import { getExternalBundlePath, getMart, queryMart, runSafeReadonlySql } from "@/lib/db";
 import { getControlTowerDashboard } from "@/lib/analytics";
 import { createControlTowerTools } from "@/lib/ai/tools";
 
@@ -112,8 +114,11 @@ describe("2. Partner API Chaos Retry Resilience", () => {
 
 describe("3. DuckDB Semantic Mart, SQL Guardrails & Section-5 Golden Evals", () => {
   beforeAll(async () => {
+    if (!fs.existsSync(getExternalBundlePath())) {
+      execSync("npx tsx scripts/ingest.ts", { stdio: "inherit" });
+    }
     await getMart();
-  });
+  }, 180_000);
 
   it("blocks adversarial SQL mutations, multi-statement injections, and file reads", async () => {
     await expect(runSafeReadonlySql("DROP TABLE v_products")).rejects.toThrow();

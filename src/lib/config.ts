@@ -24,6 +24,8 @@ export const CONFIG = {
   get kestrelDbPath(): string {
     const envPath = process.env.KESTREL_DB_PATH;
     if (envPath) return path.resolve(process.cwd(), envPath);
+    const localDb = path.resolve(process.cwd(), "data/kestrel_ops.db");
+    if (fs.existsSync(localDb)) return localDb;
     return path.resolve(process.cwd(), "../data/kestrel_ops.db");
   },
   get cacheDir(): string {

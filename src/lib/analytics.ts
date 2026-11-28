@@ -182,8 +182,19 @@ export async function getControlTowerDashboard(filters: GlobalFilters) {
         AND ${bpCityClause}
     `),
 
-    // 7. Immediate Worst Performers: Bottom 8 Outlets by Fill Rate
-    queryMart(`
+    // 7. Immediate Worst Performers: Worst 25 Outlets by Fill Rate (supports 5-row pagination)
+    queryMart<{
+      outlet_code: string;
+      outlet_name: string;
+      city: string;
+      region_name: string;
+      channel: string;
+      orders_count: number;
+      ordered_units: number;
+      delivered_units: number;
+      fill_rate_pct: number;
+      short_value_inr: number;
+    }>(`
       SELECT
         outlet_code,
         outlet_name,
@@ -203,11 +214,23 @@ export async function getControlTowerDashboard(filters: GlobalFilters) {
       GROUP BY 1, 2, 3, 4, 5
       HAVING SUM(${ordCol}) > 0
       ORDER BY fill_rate_pct ASC, short_value_inr DESC
-      LIMIT 8
+      LIMIT 25
     `),
 
-    // 8. Immediate Worst Performers: Top 8 Routes by >2h Late %
-    queryMart(`
+    // 8. Immediate Worst Performers: Top 25 Routes by >2h Late % (supports 5-row pagination)
+    queryMart<{
+      route_code: string;
+      route_name: string;
+      warehouse_code: string;
+      warehouse_name: string;
+      region_name: string;
+      is_reefer: number;
+      deliveries_count: number;
+      late_gt_2h_count: number;
+      late_gt_2h_pct: number;
+      otif_pct: number;
+      avg_delay_min: number;
+    }>(`
       SELECT
         route_code,
         route_name,
@@ -227,7 +250,7 @@ export async function getControlTowerDashboard(filters: GlobalFilters) {
       GROUP BY 1, 2, 3, 4, 5, 6
       HAVING COUNT(*) >= 5
       ORDER BY late_gt_2h_pct DESC, deliveries_count DESC
-      LIMIT 8
+      LIMIT 25
     `),
 
     // 9. Systemic Route Breach Summary (Q5 insight)
@@ -495,8 +518,16 @@ export async function getControlTowerDashboard(filters: GlobalFilters) {
         ${regionFilterSql}
     `),
 
-    // 17. Top 8 Outlets ordering discontinued SKUs after discontinuation date
-    queryMart(`
+    // 17. Top 25 Outlets ordering discontinued SKUs after discontinuation date
+    queryMart<{
+      outlet_code: string;
+      outlet_name: string;
+      city: string;
+      region_name: string;
+      post_disc_lines: number;
+      distinct_disc_skus: number;
+      ordered_value_inr: number;
+    }>(`
       SELECT
         outlet_code,
         outlet_name,
@@ -511,7 +542,7 @@ export async function getControlTowerDashboard(filters: GlobalFilters) {
         ${regionFilterSql}
       GROUP BY 1, 2, 3, 4
       ORDER BY ordered_value_inr DESC
-      LIMIT 8
+      LIMIT 25
     `),
 
     // 18. Monthly Cold Chain Excursions per 100 Chilled Deliveries (Q4)
@@ -788,3 +819,5 @@ export async function getControlTowerDashboard(filters: GlobalFilters) {
     dqAudit,
   };
 }
+
+export type DashboardData = Awaited<ReturnType<typeof getControlTowerDashboard>>;

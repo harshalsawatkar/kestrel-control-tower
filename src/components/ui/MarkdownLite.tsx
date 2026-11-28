@@ -35,20 +35,22 @@ export function MarkdownLite({ content, text }: { content?: string; text?: strin
   while (i < lines.length) {
     const line = lines[i];
 
-    // Blank line
     if (!line.trim()) {
       i++;
       continue;
     }
 
-    // Markdown Table block
-    if (line.trim().startsWith("|") && i + 1 < lines.length && /^\s*\|[\s\-:|]+\|\s*$/.test(lines[i + 1])) {
+    if (
+      line.trim().startsWith("|") &&
+      i + 1 < lines.length &&
+      /^\s*\|[\s\-:|]+\|\s*$/.test(lines[i + 1])
+    ) {
       const headerCells = line
         .trim()
         .replace(/^\||\|$/g, "")
         .split("|")
         .map((c) => c.trim());
-      i += 2; // skip header + separator
+      i += 2;
       const bodyRows: string[][] = [];
       while (i < lines.length && lines[i].trim().startsWith("|")) {
         bodyRows.push(
@@ -62,7 +64,10 @@ export function MarkdownLite({ content, text }: { content?: string; text?: strin
       }
 
       blocks.push(
-        <div key={`tbl-${i}`} className="my-2.5 overflow-x-auto rounded-xl border border-[#dadce0] bg-white shadow-2xs">
+        <div
+          key={`tbl-${i}`}
+          className="my-2.5 overflow-x-auto rounded-xl border border-[#dadce0] bg-white shadow-2xs"
+        >
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-[#dadce0] bg-[#f8fafd] text-[11px] uppercase tracking-wider text-[#5f6368]">
@@ -90,7 +95,6 @@ export function MarkdownLite({ content, text }: { content?: string; text?: strin
       continue;
     }
 
-    // Code block
     if (line.trim().startsWith("```")) {
       i++;
       const codeLines: string[] = [];
@@ -98,7 +102,7 @@ export function MarkdownLite({ content, text }: { content?: string; text?: strin
         codeLines.push(lines[i]);
         i++;
       }
-      i++; // skip closing ```
+      i++;
       blocks.push(
         <pre
           key={`code-${i}`}
@@ -110,11 +114,13 @@ export function MarkdownLite({ content, text }: { content?: string; text?: strin
       continue;
     }
 
-    // Headings
     const headingMatch = line.match(/^(#{1,4})\s+(.*)$/);
     if (headingMatch) {
       blocks.push(
-        <h4 key={`h-${i}`} className="mt-3 mb-1 text-xs font-bold uppercase tracking-wider text-[#1a73e8]">
+        <h4
+          key={`h-${i}`}
+          className="mt-3 mb-1 text-xs font-bold uppercase tracking-wider text-[#1a73e8]"
+        >
           {renderInline(headingMatch[2])}
         </h4>
       );
@@ -122,7 +128,6 @@ export function MarkdownLite({ content, text }: { content?: string; text?: strin
       continue;
     }
 
-    // Bullet list
     if (/^\s*[-*•]\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) {
@@ -130,7 +135,10 @@ export function MarkdownLite({ content, text }: { content?: string; text?: strin
         i++;
       }
       blocks.push(
-        <ul key={`ul-${i}`} className="my-1.5 space-y-1 pl-4 list-disc text-xs leading-relaxed text-[#3c4043]">
+        <ul
+          key={`ul-${i}`}
+          className="my-1.5 space-y-1 pl-4 list-disc text-xs leading-relaxed text-[#3c4043]"
+        >
           {items.map((it, idx) => (
             <li key={idx}>{renderInline(it)}</li>
           ))}
@@ -139,7 +147,6 @@ export function MarkdownLite({ content, text }: { content?: string; text?: strin
       continue;
     }
 
-    // Numbered list
     if (/^\s*\d+\.\s+/.test(line)) {
       const items: string[] = [];
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
@@ -147,7 +154,10 @@ export function MarkdownLite({ content, text }: { content?: string; text?: strin
         i++;
       }
       blocks.push(
-        <ol key={`ol-${i}`} className="my-1.5 space-y-1 pl-4 list-decimal text-xs leading-relaxed text-[#3c4043]">
+        <ol
+          key={`ol-${i}`}
+          className="my-1.5 space-y-1 pl-4 list-decimal text-xs leading-relaxed text-[#3c4043]"
+        >
           {items.map((it, idx) => (
             <li key={idx}>{renderInline(it)}</li>
           ))}
@@ -156,7 +166,6 @@ export function MarkdownLite({ content, text }: { content?: string; text?: strin
       continue;
     }
 
-    // Paragraph
     blocks.push(
       <p key={`p-${i}`} className="my-1.5 text-xs leading-relaxed text-[#3c4043]">
         {renderInline(line)}

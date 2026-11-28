@@ -3,43 +3,41 @@
 import React from "react";
 import { useAuth } from "@/lib/auth/context";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faShieldHalved,
-  faLock,
-  faArrowRight,
-  faUserGear,
-} from "@fortawesome/free-solid-svg-icons";
+import { faShieldHalved, faArrowRight, faUserGear } from "@fortawesome/free-solid-svg-icons";
 
-interface AccessRestrictedNoticeProps {
+export interface AccessRestrictedCardProps {
   moduleName: string;
   requiredPermission: string;
   onOpenSettings?: () => void;
 }
 
-export function AccessRestrictedNotice({
+export function AccessRestrictedCard({
   moduleName,
   requiredPermission,
   onOpenSettings,
-}: AccessRestrictedNoticeProps) {
+}: AccessRestrictedCardProps) {
   const { user, switchPersona } = useAuth();
 
   return (
-    <div className="w-full p-8 rounded-2xl bg-white border border-[#dadce0] shadow-xs flex flex-col items-center text-center my-6">
+    <div className="w-full p-8 rounded-2xl bg-white border border-[#dadce0] shadow-xs flex flex-col items-center text-center my-4">
       <div className="w-12 h-12 rounded-full bg-[#fce8e6] text-[#d93025] flex items-center justify-center mb-3">
         <FontAwesomeIcon icon={faShieldHalved} className="w-6 h-6" />
       </div>
 
-      <h3 className="text-base font-semibold text-[#202124] mb-1">
-        Access Restricted by Policy
-      </h3>
+      <h3 className="text-base font-semibold text-[#202124] mb-1">Access Restricted by Policy</h3>
 
       <p className="text-xs text-[#5f6368] max-w-md mb-4 leading-relaxed">
-        Your current role (<span className="font-semibold text-[#202124]">{user.title}</span>) does not have the policy permission (<code className="px-1.5 py-0.5 rounded bg-[#f1f3f4] font-mono text-[11px] text-[#3c4043]">{requiredPermission}</code>) required to view <span className="font-medium text-[#202124]">{moduleName}</span>.
+        Your current role (<span className="font-semibold text-[#202124]">{user.title}</span>) does
+        not have the policy permission (
+        <code className="px-1.5 py-0.5 rounded bg-[#f1f3f4] font-mono text-[11px] text-[#3c4043]">
+          {requiredPermission}
+        </code>
+        ) required to view <span className="font-medium text-[#202124]">{moduleName}</span>.
       </p>
 
       <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-        {/* Evaluator Quick Action: Switch to Divya */}
         <button
+          type="button"
           onClick={() => switchPersona("divya")}
           className="px-3.5 py-2 rounded-lg bg-[#1a73e8] hover:bg-[#1557b0] text-white text-xs font-medium flex items-center space-x-2 transition-colors cursor-pointer shadow-xs"
         >
@@ -49,6 +47,7 @@ export function AccessRestrictedNotice({
 
         {onOpenSettings && (
           <button
+            type="button"
             onClick={onOpenSettings}
             className="px-3.5 py-2 rounded-lg bg-white border border-[#dadce0] hover:bg-[#f1f3f4] text-[#3c4043] text-xs font-medium flex items-center space-x-1.5 transition-colors cursor-pointer"
           >

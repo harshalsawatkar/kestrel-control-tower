@@ -1,6 +1,6 @@
 import { getControlTowerDashboard } from "@/lib/analytics";
 import { getServerAiStatus } from "@/lib/ai/model";
-import { ControlTowerClient } from "@/components/ControlTowerClient";
+import { HomeView } from "@/components/home/HomeView";
 
 export const dynamic = "force-dynamic";
 
@@ -16,5 +16,5 @@ export default async function HomePage() {
 
   const aiStatus = getServerAiStatus();
 
-  return <ControlTowerClient initialData={{ ...initialDashboard, aiStatus }} />;
+  return <HomeView initialData={{ ...initialDashboard, aiStatus }} />;
 }

@@ -17,18 +17,25 @@ async function isReachable(url: string): Promise<boolean> {
   }
 }
 
+function resolveAssetPath(...segments: string[]): string | null {
+  const candidates = [
+    path.resolve(process.cwd(), ...segments),
+    path.resolve(process.cwd(), "..", ...segments),
+  ];
+  return candidates.find((p) => fs.existsSync(p)) || null;
+}
+
 async function ensureLocalExternalServers(): Promise<ChildProcess[]> {
   const spawned: ChildProcess[] = [];
-  const packRoot = path.resolve(process.cwd(), "..");
   const pythonCmd = process.platform === "win32" ? "python" : "python3";
 
   // 1. Partner API (:8088)
   if (!(await isReachable(`${CONFIG.partnerApiUrl}/v1/health`))) {
-    const serverPy = path.resolve(packRoot, "partner_api", "server.py");
-    if (fs.existsSync(serverPy)) {
-      console.log("[ingest] Partner API not running on :8088 — spawning ../partner_api/server.py...");
+    const serverPy = resolveAssetPath("partner_api", "server.py");
+    if (serverPy) {
+      console.log(`[ingest] Partner API not running on :8088 — spawning ${serverPy}...`);
       const proc = spawn(pythonCmd, [serverPy], {
-        cwd: packRoot,
+        cwd: path.dirname(path.dirname(serverPy)),
         stdio: "ignore",
       });
       spawned.push(proc);
@@ -41,8 +48,8 @@ async function ensureLocalExternalServers(): Promise<ChildProcess[]> {
 
   // 2. BazaarPulse static site (:8080)
   if (!(await isReachable(`${CONFIG.bazaarpulseUrl}/index.html`))) {
-    const siteDir = path.resolve(packRoot, "bazaarpulse_site");
-    if (fs.existsSync(siteDir)) {
+    const siteDir = resolveAssetPath("bazaarpulse_site");
+    if (siteDir) {
       console.log("[ingest] BazaarPulse site not running on :8080 — spawning python http.server 8080...");
       const proc = spawn(pythonCmd, ["-m", "http.server", "8080"], {
         cwd: siteDir,
