@@ -12,6 +12,12 @@ import { fetchWithResilience } from "@/lib/ingest/partner-api";
 import { getExternalBundlePath, getMart, queryMart, runSafeReadonlySql } from "@/lib/db";
 import { getControlTowerDashboard } from "@/lib/analytics";
 import { createControlTowerTools } from "@/lib/ai/tools";
+import {
+  deleteChatSession,
+  getChatSessionById,
+  listChatSessions,
+  upsertChatSession,
+} from "@/lib/chat-history-db";
 
 describe("1. BazaarPulse Scraper, Parsers & Robots Policy", () => {
   it("parses robots.txt Crawl-delay and Disallow rules accurately", () => {
@@ -234,5 +240,32 @@ describe("3. DuckDB Semantic Mart, SQL Guardrails & Section-5 Golden Evals", () 
     expect(dashCases.kpis.deliveredCases).toBeGreaterThan(0);
     expect(dashCases.dqAudit).toHaveLength(12);
     expect(dashEaches.meta.filters.region).toBe("West");
+  });
+
+  it("persists, lists, retrieves, and deletes Copilot chat sessions in local SQLite DB", async () => {
+    const testId = `test_session_${Date.now()}`;
+    await upsertChatSession({
+      id: testId,
+      personaId: "divya_test",
+      title: "Why did fill rate drop in the West last week?",
+      period: "Q1_FY27",
+      region: "West",
+      unit: "CASE",
+      messages: [
+        { id: "m1", role: "user", parts: [{ type: "text", text: "Why did fill rate drop?" }] },
+        { id: "m2", role: "assistant", parts: [{ type: "text", text: "Fill rate dropped by 1.2 pts." }] },
+      ],
+    });
+
+    const list = await listChatSessions("divya_test");
+    expect(list.some((s) => s.id === testId && s.messageCount === 2)).toBe(true);
+
+    const loaded = await getChatSessionById(testId);
+    expect(loaded).not.toBeNull();
+    expect(loaded?.messages).toHaveLength(2);
+
+    await deleteChatSession(testId);
+    const afterDelete = await getChatSessionById(testId);
+    expect(afterDelete).toBeNull();
   });
 });

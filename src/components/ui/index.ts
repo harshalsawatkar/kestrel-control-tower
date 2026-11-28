@@ -6,5 +6,6 @@ export * from "./SectionCard";
 export * from "./PaginatedDataTable";
 export * from "./TrendChartCard";
 export * from "./SlideOverDrawer";
+export * from "./FloatingGlassWindow";
 export * from "./AccessRestrictedCard";
 export * from "./MarkdownLite";

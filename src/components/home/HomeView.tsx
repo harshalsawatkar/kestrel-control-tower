@@ -5,9 +5,11 @@ import type { GlobalFilters } from "@/lib/types";
 import { useAuth } from "@/lib/auth/context";
 import type { RuntimeAiConfig } from "@/lib/ai/model";
 import { loadStoredAiConfig } from "@/lib/ai/storage";
+import type { WindowDisplayMode } from "@/components/ui";
 import type { ActiveLensTab, DashboardPayload, DqAuditRow, RegionMetaRow } from "./types";
 import { TopNavbar } from "./layout/TopNavbar";
 import { NavigationDrawer } from "./layout/NavigationDrawer";
+import { CopilotFloatingDock } from "./copilot/CopilotFloatingDock";
 import { ExecutiveBriefBanner } from "./sections/ExecutiveBriefBanner";
 import { ExecutiveKpiStrip } from "./sections/ExecutiveKpiStrip";
 import { OverviewLens } from "./sections/OverviewLens";
@@ -15,7 +17,6 @@ import { ServiceCatalogLens } from "./sections/ServiceCatalogLens";
 import { ColdChainLens } from "./sections/ColdChainLens";
 import { MoneyCarriersLens } from "./sections/MoneyCarriersLens";
 import { ShelfPriceLens } from "./sections/ShelfPriceLens";
-import { CopilotDrawer } from "./drawers/CopilotDrawer";
 import { DqGovernanceDrawer } from "./drawers/DqGovernanceDrawer";
 import { AdminIamDrawer } from "./drawers/AdminIamDrawer";
 
@@ -42,7 +43,7 @@ export function HomeView({ initialData }: HomeViewProps) {
   const [aiConfig, setAiConfig] = useState<RuntimeAiConfig | undefined>(undefined);
   const [adminDrawerOpen, setAdminDrawerOpen] = useState(false);
   const [dqDrawerOpen, setDqDrawerOpen] = useState(false);
-  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotMode, setCopilotMode] = useState<WindowDisplayMode>("pill");
   const [queuedQuestion, setQueuedQuestion] = useState<string | null>(null);
 
   const [briefText, setBriefText] = useState<string | null>(null);
@@ -74,7 +75,6 @@ export function HomeView({ initialData }: HomeViewProps) {
     }
   }, []);
 
-  // Sync Regional Manager / Commercial persona defaults automatically on persona switch
   useEffect(() => {
     let changed = false;
     const nextFilters = { ...filters };
@@ -107,12 +107,12 @@ export function HomeView({ initialData }: HomeViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id, permissions.view_all_regions, user.assignedRegion, user.preferredUnit]);
 
-  // Global keyboard shortcut: ⌘K / Ctrl+K opens Copilot
+  // Global keyboard shortcut: ⌘K / Ctrl+K toggles floating pill <-> centered Copilot window
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setCopilotOpen(true);
+        setCopilotMode((prev) => (prev === "pill" ? "normal" : "pill"));
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -136,7 +136,7 @@ export function HomeView({ initialData }: HomeViewProps) {
 
   const askCopilot = (question?: string) => {
     if (question) setQueuedQuestion(question);
-    setCopilotOpen(true);
+    setCopilotMode((prev) => (prev === "pill" ? "normal" : prev));
   };
 
   const generateExecutiveBrief = async () => {
@@ -177,14 +177,13 @@ export function HomeView({ initialData }: HomeViewProps) {
         aiStatus={data.aiStatus}
         aiConfig={aiConfig}
         onOpenNavDrawer={() => setNavDrawerOpen(true)}
-        onOpenCopilot={() => askCopilot()}
         onUpdateFilter={updateFilter}
         onGenerateBrief={generateExecutiveBrief}
         onOpenDqDrawer={() => setDqDrawerOpen(true)}
         onOpenAdminDrawer={() => setAdminDrawerOpen(true)}
       />
 
-      <main className="mx-auto w-full max-w-[1600px] flex-1 space-y-5 px-4 py-5 lg:px-6">
+      <main className="mx-auto w-full max-w-[1600px] flex-1 space-y-5 px-4 pt-5 pb-24 lg:px-6">
         <ExecutiveBriefBanner
           periodLabel={data.meta?.periodRange?.label || filters.period}
           regionLabel={filters.region}
@@ -242,6 +241,19 @@ export function HomeView({ initialData }: HomeViewProps) {
         )}
       </main>
 
+      {/* Floating Bottom-Center Glassmorphic Pill <-> Centered iOS/macOS Copilot Window */}
+      <CopilotFloatingDock
+        mode={copilotMode}
+        onModeChange={setCopilotMode}
+        filters={filters}
+        aiStatus={data.aiStatus}
+        aiConfig={aiConfig}
+        hasAnyAiKey={hasAnyAiKey}
+        onOpenAiSettings={() => setAdminDrawerOpen(true)}
+        initialQuestion={queuedQuestion}
+        onConsumedInitialQuestion={() => setQueuedQuestion(null)}
+      />
+
       <NavigationDrawer
         open={navDrawerOpen}
         onClose={() => setNavDrawerOpen(false)}
@@ -250,18 +262,6 @@ export function HomeView({ initialData }: HomeViewProps) {
         onOpenBrief={generateExecutiveBrief}
         onOpenDqAudit={() => setDqDrawerOpen(true)}
         dqCaveatCount={dqRows.length}
-      />
-
-      <CopilotDrawer
-        open={copilotOpen}
-        onClose={() => setCopilotOpen(false)}
-        filters={filters}
-        aiStatus={data.aiStatus}
-        aiConfig={aiConfig}
-        hasAnyAiKey={hasAnyAiKey}
-        onOpenAiSettings={() => setAdminDrawerOpen(true)}
-        initialQuestion={queuedQuestion}
-        onConsumedInitialQuestion={() => setQueuedQuestion(null)}
       />
 
       <DqGovernanceDrawer

@@ -4,7 +4,6 @@ import React from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faBars,
-  faSearch,
   faSpinner,
   faShieldHalved,
   faFileLines,
@@ -69,7 +68,6 @@ export interface TopNavbarProps {
   aiStatus?: ProviderStatus;
   aiConfig?: RuntimeAiConfig;
   onOpenNavDrawer: () => void;
-  onOpenCopilot: () => void;
   onUpdateFilter: <K extends keyof GlobalFilters>(key: K, val: GlobalFilters[K]) => void;
   onGenerateBrief: () => void;
   onOpenDqDrawer: () => void;
@@ -86,7 +84,6 @@ export function TopNavbar({
   aiStatus,
   aiConfig,
   onOpenNavDrawer,
-  onOpenCopilot,
   onUpdateFilter,
   onGenerateBrief,
   onOpenDqDrawer,
@@ -146,23 +143,6 @@ export function TopNavbar({
           </div>
         </div>
 
-        {/* Center: Copilot Search Trigger Pill */}
-        <div className="flex-1 max-w-md mx-2 hidden md:block">
-          <button
-            type="button"
-            onClick={onOpenCopilot}
-            className="flex h-8 w-full items-center space-x-2.5 rounded-full bg-[#f1f3f4] px-3.5 text-xs text-[#5f6368] hover:bg-[#e8eaed] hover:text-[#202124] transition-all border border-transparent hover:border-[#dadce0] cursor-pointer"
-          >
-            <FontAwesomeIcon icon={faSearch} className="w-3 h-3 text-[#5f6368] shrink-0" />
-            <span className="flex-1 text-left truncate">
-              Search outlets, routes, or ask plain English questions...
-            </span>
-            <kbd className="px-1.5 py-0.5 rounded bg-white border border-[#dadce0] text-[10px] font-mono text-[#80868b] shadow-2xs shrink-0">
-              ⌘K
-            </kbd>
-          </button>
-        </div>
-
         {/* Right: Uniform 32px Operational Controls */}
         <div className="flex items-center space-x-2 shrink-0">
           <FilterSelectChip
@@ -181,7 +161,6 @@ export function TopNavbar({
             onChange={(v) => onUpdateFilter("region", v)}
           />
 
-          {/* Cases <-> Eaches Segmented Pill */}
           <div className="flex h-8 items-center rounded-full border border-[#dadce0] bg-[#f1f3f4] p-0.5 text-xs shadow-2xs">
             {unitOptions.map((u) => {
               const active = filters.unit === u.value;
@@ -202,7 +181,6 @@ export function TopNavbar({
             })}
           </div>
 
-          {/* DQ Governance Trigger */}
           <button
             type="button"
             onClick={onOpenDqDrawer}
@@ -213,7 +191,6 @@ export function TopNavbar({
             <span className="hidden sm:inline">{dqCaveatCount} Caveats</span>
           </button>
 
-          {/* 60s Morning Brief Trigger */}
           <button
             type="button"
             onClick={onGenerateBrief}
@@ -228,7 +205,6 @@ export function TopNavbar({
             <span>60s Brief</span>
           </button>
 
-          {/* User Account & Persona Menu */}
           <AccountMenu
             aiStatus={aiStatus}
             aiConfig={aiConfig}

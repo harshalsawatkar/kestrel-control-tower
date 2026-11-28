@@ -59,12 +59,13 @@ src/
 ├── app/                         # Next.js App Router entrypoints & API routes (/api/dashboard, /chat, /brief, /ingest)
 ├── components/
 │   ├── ui/                      # Parameterized reusable containers (SectionCard, KpiMetricCard, PaginatedDataTable,
-│   │                            #   TrendChartCard, SlideOverDrawer, AlertBanner, StatusBadge, DeltaPill)
+│   │                            #   TrendChartCard, SlideOverDrawer, FloatingGlassWindow, AlertBanner, StatusBadge, DeltaPill)
 │   ├── home/                    # Control Tower parent-child hierarchy
 │   │   ├── HomeView.tsx         # Top-level Home orchestrator
 │   │   ├── layout/              # TopNavbar, AccountMenu, NavigationDrawer
+│   │   ├── copilot/             # Floating bottom-center glassmorphic pill <-> iOS/macOS window + SQLite chat history
 │   │   ├── sections/            # ExecutiveKpiStrip, OverviewLens, ServiceCatalogLens, ColdChainLens, MoneyCarriersLens, ShelfPriceLens
-│   │   └── drawers/             # CopilotDrawer, DqGovernanceDrawer, AdminIamDrawer
+│   │   └── drawers/             # DqGovernanceDrawer, AdminIamDrawer
 │   └── auth/                    # AuthPortalView (/login)
 └── lib/                         # DuckDB semantic mart (db.ts), OLAP queries (analytics.ts), ingestors & Vercel AI SDK tools
 ```
